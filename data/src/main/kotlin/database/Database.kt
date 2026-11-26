@@ -26,6 +26,17 @@ class Database(
         }
     )
 
+    private val seriesPool = HikariDataSource(HikariConfig().apply {
+        jdbcUrl = config.url
+        username = config.user
+        password = config.password
+        maximumPoolSize = config.maximumPoolSize
+        minimumIdle = 0
+        connectionInitSql = "SET search_path TO series,public"
+        poolName = "SeriesPool"
+    })
+    val seriesStore: catalog.FilmStore = PostgresFilmStore(seriesPool, "series")
+    val seriesAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(seriesPool, System.getenv("POISKKINO_API_KEY").orEmpty(), true)
     val filmStore: catalog.FilmStore = PostgresFilmStore(pool)
     val packAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(pool, System.getenv("POISKKINO_API_KEY").orEmpty())
 
@@ -47,6 +58,7 @@ class Database(
     }
 
     override fun close() {
+        seriesPool.close()
         pool.close()
     }
 }

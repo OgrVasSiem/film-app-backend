@@ -17,7 +17,7 @@ import io.ktor.server.routing.*
 @kotlinx.serialization.Serializable
 private data class FilmPageResponse(val items: List<FilmResponse>, val nextCursor: String?)
 
-internal fun Route.filmPageRoutes(store: PackStore, auth: AuthStore) {
+internal fun Route.filmPageRoutes(store: PackStore, auth: AuthStore, prefix: String = "") {
     get("/packs/{id}/films/page") {
         val account = call.requireAccount(auth) ?: return@get
         val id = call.positiveId()
@@ -28,7 +28,9 @@ internal fun Route.filmPageRoutes(store: PackStore, auth: AuthStore) {
         val params = call.request.queryParameters
         val limit = (params["limit"] ?: "10").toIntOrNull()?.takeIf { it in 1..30 }
             ?: throw BadRequestException("Invalid limit")
-        val cursor = params["cursor"]?.let { raw ->
+        val cursor = params["cursor"]?.let { value ->
+            if (!value.startsWith(prefix)) throw BadRequestException("Invalid cursor")
+            val raw = value.removePrefix(prefix)
             val parts = raw.split(':', limit = 3)
             val position = parts.getOrNull(1)?.toIntOrNull()
             val filmId = parts.getOrNull(2)?.toLongOrNull()
@@ -38,7 +40,7 @@ internal fun Route.filmPageRoutes(store: PackStore, auth: AuthStore) {
         }
         val rows = store.filmPage(id, account.id, cursor, limit + 1)
         val page = rows.take(limit)
-        val next = if (rows.size > limit) page.last().let { "$id:${it.position}:${it.film.id}" } else null
-        call.respond(FilmPageResponse(page.map { it.film.response() }, next))
+        val next = if (rows.size > limit) page.last().let { "${prefix}$id:${it.position}:${it.film.id}" } else null
+        call.respond(FilmPageResponse(page.map { it.film.response(call) }, next))
     }
 }

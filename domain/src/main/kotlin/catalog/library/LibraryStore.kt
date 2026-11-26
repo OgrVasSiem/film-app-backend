@@ -1,10 +1,16 @@
 package catalog.library
 
 import catalog.auth.Account
-import catalog.film.Film
+import catalog.film.CatalogCard
+
+data class LibrarySection(val totalCount: Long,val films: List<CatalogCard>)
+data class LibraryCursor(val time: java.time.Instant,val id: Long)
+data class LibraryEntry(val film: CatalogCard,val time: java.time.Instant)
 
 interface LibraryStore {
-    suspend fun library(accountId: Long, status: FilmStatus): List<Film>
+    suspend fun overview(accountId: Long): Map<FilmStatus,LibrarySection>
+    suspend fun libraryPage(accountId: Long,status: FilmStatus,cursor: LibraryCursor?,fetch: Int): List<LibraryEntry>
+    suspend fun library(accountId: Long, status: FilmStatus): List<CatalogCard>
     suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus): Boolean
     suspend fun clearStatus(accountId: Long, filmId: Long)
 }

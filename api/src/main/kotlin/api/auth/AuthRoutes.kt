@@ -14,6 +14,10 @@ import java.util.Locale
 import kotlinx.serialization.Serializable
 
 internal fun Route.authRoutes(store: AuthStore) {
+    post("/auth/start") {
+        val session = store.start()
+        call.respond(HttpStatusCode.Created, SessionResponse(session.token,session.account.response()))
+    }
     post("/auth/register") {
         val (login, password) = call.credentials()
         val account = store.register(login, password)
@@ -37,10 +41,16 @@ internal fun Route.authRoutes(store: AuthStore) {
 
 private val loginPattern = Regex("[a-z0-9_.-]{3,32}")
 
+internal fun normalizedLogin(raw: String): String {
+    val login = raw.trim().lowercase(Locale.ROOT)
+    if (!loginPattern.matches(login)) throw BadRequestException("Invalid login")
+    return login
+}
+
 private suspend fun ApplicationCall.credentials(): Credentials {
     val body = receive<Credentials>()
-    val login = body.login.trim().lowercase(Locale.ROOT)
-    if (!loginPattern.matches(login) || body.password.length !in 8..128) {
+    val login = normalizedLogin(body.login)
+    if (body.password.length !in 8..128) {
         throw BadRequestException("Invalid credentials format")
     }
     return body.copy(login = login)

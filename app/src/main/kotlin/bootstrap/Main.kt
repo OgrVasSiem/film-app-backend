@@ -31,7 +31,7 @@ fun main() {
         ) {
             configureRequestLogging()
             configureSerialization()
-            configureRouting(database.filmStore, database.packAdmin, System.getenv("CATALOG_ADMIN_KEY").orEmpty())
+            configureRouting(database.filmStore, database.seriesStore, database.packAdmin, database.seriesAdmin, System.getenv("CATALOG_ADMIN_KEY").orEmpty())
             configureRequestId()
             configureErrorHandling()
         }

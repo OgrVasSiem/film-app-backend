@@ -13,7 +13,8 @@ import java.util.Locale
 
 internal data class Details(
     val id: Long, val poster: String?, val description: String?, val minutes: Int?,
-    val director: String?, val actors: List<String>, val genres: List<String>
+    val director: String?, val actors: List<String>, val genres: List<String>,
+    val rating: Double?, val votes: Long?, val premiere: java.time.LocalDate?, val status: String?, val providerTitle: String?, val releaseYear: Int?
 )
 
 private fun JsonObject.field(name: String) = this[name]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -22,8 +23,18 @@ private fun JsonObject.objects(name: String) =
 private fun normalize(value: String) = value.trim().lowercase(Locale.ROOT).replace('ё','е')
     .replace(Regex("\\s+"), " ")
 
-internal class PoiskKino(private val key: String) {
+internal class PoiskKino(private val key: String, private val series: Boolean) {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()
+
+    internal fun accepts(item: JsonObject): Boolean {
+        val isSeries = when (item.field("type")) {
+            "movie", "cartoon" -> false
+            "tv-series", "animated-series" -> true
+            "anime" -> item.field("isSeries")?.toBooleanStrictOrNull() ?: return false
+            else -> return false
+        }
+        return isSeries == series
+    }
 
     private fun get(db: Connection, path: String): JsonObject {
         if (key.isBlank()) throw ImportStopped("KEY_MISSING")
@@ -53,7 +64,7 @@ internal class PoiskKino(private val key: String) {
                 val film = item.jsonObject
                 val names = listOfNotNull(film.field("name"), film.field("alternativeName"), film.field("enName")) +
                     film.objects("names").mapNotNull { it.field("name") }
-                if (film.field("year")?.toIntOrNull() == year && names.any { normalize(it) == normalize(title) }) {
+                if (accepts(film) && film.field("year")?.toIntOrNull() == year && names.any { normalize(it) == normalize(title) }) {
                     ids += film.getValue("id").jsonPrimitive.long
                 }
             }
@@ -70,15 +81,23 @@ internal class PoiskKino(private val key: String) {
     }
 
     fun details(db: Connection, id: Long): Details {
-        val film = get(db, "movie/$id")
+        return parseDetails(id,get(db,"movie/$id"))
+    }
+
+    internal fun parseDetails(id: Long,film: JsonObject): Details {
         check(film.getValue("id").jsonPrimitive.long == id)
+        if (!accepts(film)) throw ImportStopped("TYPE_MISMATCH")
         val persons = film.objects("persons")
         fun names(role: String) = persons.filter { it.field("enProfession") == role }
             .mapNotNull { it.field("name") ?: it.field("enName") }.distinct()
         return Details(id, (film["poster"] as? JsonObject)?.field("url"),
             film.field("shortDescription") ?: film.field("description"),
-            film.field("movieLength")?.toIntOrNull()?.takeIf { it > 0 },
+            film.field(if (series) "seriesLength" else "movieLength")?.toIntOrNull()?.takeIf { it > 0 },
             names("director").joinToString(", ").ifBlank { null }, names("actor").take(5),
-            film.objects("genres").mapNotNull { it.field("name") }.distinct())
+            film.objects("genres").mapNotNull { it.field("name") }.distinct(),
+            (film["rating"] as? JsonObject)?.field("kp")?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 },
+            (film["votes"] as? JsonObject)?.field("kp")?.toLongOrNull(),
+            (film["premiere"] as? JsonObject)?.field("world")?.let { runCatching { java.time.LocalDate.parse(it.substringBefore('T')) }.getOrNull() }, film.field("status"),
+            film.field("name") ?: film.field("alternativeName"), film.field("year")?.toIntOrNull())
     }
 }

@@ -13,9 +13,11 @@ import java.security.MessageDigest
 @Serializable private data class Event(val filmId: Long, val title: String, val result: String)
 @Serializable private data class Report(val state: String, val events: List<Event>)
 
-fun Route.packAdminRoutes(admin: PackAdmin, secret: String) {
-    route("/admin/packs/{id}") {
+fun Route.packAdminRoutes(admin: PackAdmin, secret: String, path: String = "/admin/packs") {
+    if (path == "/admin/packs") delete("/admin/users/{id}/decisions") { call.runAdmin(secret, admin::clearDecisions) }
+    route("$path/{id}") {
         post("/sync") { call.runAdmin(secret, admin::sync) }
+        post("/metadata") { call.runAdmin(secret,admin::backfill) }
         post("/publish") { call.runAdmin(secret, admin::publish) }
     }
 }

@@ -20,7 +20,7 @@ internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
         val account = call.requireAccount(auth) ?: return@get
         val status = FilmStatus.entries.find { it.name == call.request.queryParameters["status"] }
             ?: throw BadRequestException("Invalid library status")
-        call.respond(store.library(account.id, status).map(Film::response))
+        call.respond(store.library(account.id, status).map { it.response(call) })
     }
     put("/library/{id}") {
         val account = call.requireAccount(auth) ?: return@put

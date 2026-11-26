@@ -243,11 +243,35 @@
                           "base64"
                         ]
                       }
+                    },
+                    "recommendations": {
+                      "type": "object",
+                      "properties": {
+                        "deckState": {
+                          "type": "string",
+                          "enum": [
+                            "NEEDS_SELECTION",
+                            "NEEDS_GENRES",
+                            "READY",
+                            "EXHAUSTED"
+                          ],
+                          "description": "No positive choice / positive choices without usable genres / positive genre matches / profile exists but no matches."
+                        },
+                        "availableCount": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      },
+                      "required": [
+                        "deckState",
+                        "availableCount"
+                      ]
                     }
                   },
                   "required": [
                     "packs",
-                    "covers"
+                    "covers",
+                    "recommendations"
                   ]
                 }
               }

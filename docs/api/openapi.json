@@ -52,13 +52,53 @@
           "durationMinutes": {
             "type": "integer",
             "nullable": true,
-            "minimum": 1
+            "minimum": 1,
+            "description": "Film runtime or episode runtime for series (seriesLength), in minutes; nullable."
           },
           "genres": {
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "rating": {
+            "type": "object",
+            "nullable": true,
+            "required": [
+              "value",
+              "source",
+              "votes"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "maximum": 10
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "KINOPOISK"
+                ]
+              },
+              "votes": {
+                "type": "integer",
+                "format": "int64",
+                "nullable": true
+              }
+            }
+          },
+          "premiereDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "World premiere of the work, including the first premiere of a series."
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
           }
         },
         "required": [
@@ -70,7 +110,10 @@
           "director",
           "actors",
           "durationMinutes",
-          "genres"
+          "genres",
+          "rating",
+          "premiereDate",
+          "contentType"
         ]
       }
     }
@@ -203,6 +246,312 @@
     },
     "/api/v1/packs/{id}/films/page": {
       "$ref": "services/packs.json#/paths/~1api~1v1~1packs~1{id}~1films~1page"
+    },
+    "/api/v1/recommendations/deck": {
+      "$ref": "services/recommendations.json#/paths/~1api~1v1~1recommendations~1deck"
+    },
+    "/api/v1/recommendations/film": {
+      "$ref": "services/recommendations.json#/paths/~1api~1v1~1recommendations~1film"
+    },
+    "/api/v1/library/overview": {
+      "$ref": "services/library.json#/paths/~1api~1v1~1library~1overview"
+    },
+    "/api/v1/library/page": {
+      "$ref": "services/library.json#/paths/~1api~1v1~1library~1page"
+    },
+    "/admin/users/{id}/decisions": {
+      "delete": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Сбросить все решения одного пользователя",
+        "operationId": "clearUserDecisions",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Invalid admin key"
+          },
+          "404": {
+            "description": "Unknown pack"
+          }
+        },
+        "description": "ID аккаунта. Атомарно очищает три раздела библиотеки, жанровый интерес и прогресс. Повтор возвращает DONE."
+      }
+    },
+    "/api/v1/posters/{file}": {
+      "get": {
+        "tags": [
+          "Packs"
+        ],
+        "operationId": "getArchivedPoster",
+        "security": [],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-local JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown poster"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/start": {
+      "$ref": "services/auth.json#/paths/~1api~1v1~1auth~1start"
+    },
+    "/api/v1/me/password": {
+      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1password"
+    },
+    "/api/v1/me/login": {
+      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1login"
+    },
+    "/api/v1/me/login-availability": {
+      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1login-availability"
+    },
+    "/api/v2/{type}/catalog": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1catalog"
+    },
+    "/api/v2/{type}/packs/{id}/films/page": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1packs~1{id}~1films~1page"
+    },
+    "/api/v2/{type}/library": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library"
+    },
+    "/api/v2/{type}/library/{id}": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1{id}"
+    },
+    "/api/v2/{type}/library/overview": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1overview"
+    },
+    "/api/v2/{type}/library/page": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1page"
+    },
+    "/api/v2/{type}/recommendations/deck": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1recommendations~1deck"
+    },
+    "/api/v2/{type}/recommendations/film": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1recommendations~1film"
+    },
+    "/api/v2/{type}/decks/{key}": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1decks~1{key}"
+    },
+    "/api/v2/{type}/cards/{id}": {
+      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1cards~1{id}"
+    },
+    "/admin/packs/{id}/metadata": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Дозаполнить по сохранённым внешним ID",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Invalid admin key"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "Busy or not ready"
+          },
+          "429": {
+            "description": "Local quota reached"
+          },
+          "503": {
+            "description": "Import paused; see state and events"
+          }
+        },
+        "description": "Only previously unchecked external IDs. Missing fields retain local values. No search or deletion. Shared rolling quota."
+      }
+    },
+    "/admin/series/packs/{id}/sync": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Импортировать новые записи сериальной колоды",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Invalid admin key"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "Busy or not ready"
+          },
+          "429": {
+            "description": "Local quota reached"
+          },
+          "503": {
+            "description": "Import paused; see state and events"
+          }
+        },
+        "description": "Импортировать новые записи сериальной колоды"
+      }
+    },
+    "/admin/series/packs/{id}/metadata": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Дозаполнить по сохранённым внешним ID",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Invalid admin key"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "Busy or not ready"
+          },
+          "429": {
+            "description": "Local quota reached"
+          },
+          "503": {
+            "description": "Import paused; see state and events"
+          }
+        },
+        "description": "Only previously unchecked external IDs. Missing fields retain local values. No search or deletion. Shared rolling quota."
+      }
+    },
+    "/admin/series/packs/{id}/publish": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Опубликовать сериальную колоду",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Completed"
+          },
+          "401": {
+            "description": "Invalid admin key"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "Busy or not ready"
+          },
+          "429": {
+            "description": "Local quota reached"
+          },
+          "503": {
+            "description": "Import paused; see state and events"
+          }
+        },
+        "description": "Опубликовать сериальную колоду"
+      }
     }
   }
 }

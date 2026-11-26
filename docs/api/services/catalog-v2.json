@@ -1,0 +1,996 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Typed catalogs",
+    "version": "2"
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "adminKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Admin-Key"
+      }
+    },
+    "schemas": {
+      "Film": {
+        "$ref": "../openapi.json#/components/schemas/Film"
+      }
+    }
+  },
+  "paths": {
+    "/api/v2/{type}/catalog": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getCatalogWithCoversV2",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Personalized catalog with embedded covers keyed by coverUrl",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "packs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "premium": {
+                            "type": "boolean"
+                          },
+                          "locked": {
+                            "type": "boolean"
+                          },
+                          "coverUrl": {
+                            "type": "string",
+                            "example": "/api/v1/pack-covers/mind.jpg"
+                          },
+                          "isCompleted": {
+                            "type": "boolean"
+                          },
+                          "availableCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "premium",
+                          "locked",
+                          "coverUrl",
+                          "isCompleted"
+                        ]
+                      }
+                    },
+                    "covers": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "mimeType": {
+                            "type": "string"
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "base64": {
+                            "type": "string",
+                            "format": "byte"
+                          }
+                        },
+                        "required": [
+                          "mimeType",
+                          "sha256",
+                          "base64"
+                        ]
+                      }
+                    },
+                    "recommendations": {
+                      "type": "object",
+                      "properties": {
+                        "deckState": {
+                          "type": "string",
+                          "enum": [
+                            "NEEDS_SELECTION",
+                            "NEEDS_GENRES",
+                            "READY",
+                            "EXHAUSTED"
+                          ],
+                          "description": "No positive choice / positive choices without usable genres / positive genre matches / profile exists but no matches."
+                        },
+                        "availableCount": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      },
+                      "required": [
+                        "deckState",
+                        "availableCount"
+                      ]
+                    },
+                    "contentType": {
+                      "type": "string",
+                      "enum": [
+                        "films",
+                        "series"
+                      ]
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "state",
+                          "availableCount",
+                          "periodStart",
+                          "nextRefreshAt"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "FOR_YOU",
+                              "SINGLE",
+                              "DAY",
+                              "WEEK",
+                              "MONTH",
+                              "EDITORIAL"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "availableCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "periodStart": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date"
+                          },
+                          "nextRefreshAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "packs",
+                    "covers",
+                    "recommendations",
+                    "sections",
+                    "contentType"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Use the cached catalog; no response body",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/packs/{id}/films/page": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getPackFilmPageV2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remaining cards in swipe order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or limit"
+          },
+          "403": {
+            "description": "Premium required"
+          },
+          "404": {
+            "description": "Unknown pack"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/library": {
+      "get": {
+        "summary": "Моя папка",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Film"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WILL_WATCH",
+                "WONT_WATCH",
+                "WATCHED"
+              ]
+            }
+          }
+        ],
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getLibraryV2"
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/library/{id}": {
+      "put": {
+        "summary": "Изменить статус фильма",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "WILL_WATCH",
+                      "WONT_WATCH",
+                      "WATCHED"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "setFilmStatusV2"
+      },
+      "delete": {
+        "summary": "Сбросить статус фильма",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "clearFilmStatusV2"
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/library/overview": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getLibraryOverviewV2",
+        "description": "Newest decision first, ties by ascending film ID.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sections": {
+                      "type": "object",
+                      "properties": {
+                        "WILL_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WATCHED": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WONT_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "WILL_WATCH",
+                        "WATCHED",
+                        "WONT_WATCH"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sections"
+                  ]
+                },
+                "example": {
+                  "sections": {
+                    "WILL_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WATCHED": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WONT_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/library/page": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getLibraryPageV2",
+        "description": "Порядок updated_at DESC, id ASC. Курсор привязан к типу и статусу. Передавать без изменений.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WILL_WATCH",
+                "WATCHED",
+                "WONT_WATCH"
+              ]
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/recommendations/deck": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getRecommendationDeckV2",
+        "description": "Каждое положительное произведение даёт жанру 1/N, где N — число его уникальных жанров. G — средний суммарный вес жанров кандидата. Y — среднее 1/(1+разница лет по модулю) по известным годам положительных выборов. Если сравнимых лет нет, Y=0. score=G*(1+0.15*Y). Порядок по score DESC, затем id ASC. Персональная колода содержит только score>0. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "NEEDS_SELECTION",
+                        "NEEDS_GENRES",
+                        "READY",
+                        "EXHAUSTED"
+                      ],
+                      "description": "No positive choice / positive choices without usable genres / positive genre matches / profile exists but no matches."
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "state": "NEEDS_SELECTION",
+                  "items": [],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "409": {
+            "description": "DECK_CHANGED: discard cursor and restart page one"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/recommendations/film": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getRecommendedFilmV2",
+        "description": "Best positive match, otherwise first accessible undecided film by ID. Reads do not record a decision.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "film": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Film"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "PERSONALIZED",
+                        "DISCOVERY",
+                        "EXHAUSTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "film",
+                    "source"
+                  ]
+                },
+                "example": {
+                  "film": null,
+                  "source": "EXHAUSTED"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/decks/{key}": {
+      "get": {
+        "tags": [
+          "Catalog v2"
+        ],
+        "operationId": "getPeriodPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remaining cards in swipe order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or limit"
+          },
+          "403": {
+            "description": "Premium required"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "DECK_CHANGED. Discard saved cursor and reload."
+          }
+        },
+        "description": "Stable positions within each calendar period. Day/week/month sizes default to 5/12/24. Weeks start on Monday, timezone defaults to Europe/Moscow. A cursor from a previous period or access cohort returns 409 DECK_CHANGED."
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    },
+    "/api/v2/{type}/cards/{id}": {
+      "get": {
+        "operationId": "getTypedCard",
+        "tags": [
+          "Catalog v2"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Film"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Unknown or unavailable"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

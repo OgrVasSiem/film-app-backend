@@ -6,7 +6,7 @@ COPY . .
 
 RUN sed -i 's/\r$//' gradlew \
     && chmod +x gradlew \
-    && ./gradlew --no-daemon :api:test :app:installDist
+    && ./gradlew --no-daemon :api:test :data:test :app:installDist
 
 
 FROM eclipse-temurin:21-jre-jammy

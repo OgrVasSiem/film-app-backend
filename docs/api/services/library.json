@@ -132,6 +132,199 @@
         ],
         "operationId": "clearFilmStatus"
       }
+    },
+    "/api/v1/library/overview": {
+      "get": {
+        "tags": [
+          "Library"
+        ],
+        "operationId": "getLibraryOverview",
+        "description": "Newest decision first, ties by ascending film ID.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sections": {
+                      "type": "object",
+                      "properties": {
+                        "WILL_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WATCHED": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WONT_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "WILL_WATCH",
+                        "WATCHED",
+                        "WONT_WATCH"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sections"
+                  ]
+                },
+                "example": {
+                  "sections": {
+                    "WILL_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WATCHED": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WONT_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      }
+    },
+    "/api/v1/library/page": {
+      "get": {
+        "tags": [
+          "Library"
+        ],
+        "operationId": "getLibraryPage",
+        "description": "Order: updated_at DESC, film ID ASC. Cursor status|ISO-8601 UTC timestamp|filmId. Pass unchanged as a URL-encoded query parameter.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WILL_WATCH",
+                "WATCHED",
+                "WONT_WATCH"
+              ]
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      }
     }
   }
 }

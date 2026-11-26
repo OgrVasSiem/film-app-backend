@@ -1,0 +1,46 @@
+package api.library
+
+import api.auth.requireAccount
+import api.film.FilmResponse
+import api.film.response
+import api.recommendations.pageLimit
+import catalog.FilmStore
+import catalog.library.*
+import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.response.respond
+import io.ktor.server.routing.*
+import kotlinx.serialization.Serializable
+import java.time.Instant
+
+@Serializable private data class Section(val totalCount: Long,val items: List<FilmResponse>)
+@Serializable private data class Overview(val sections: Map<String,Section>)
+@Serializable private data class Page(val items: List<FilmResponse>,val nextCursor: String?)
+
+internal fun Route.libraryPageRoutes(store: FilmStore, prefix: String = "") {
+    get("/library/overview") {
+        val user = call.requireAccount(store) ?: return@get
+        val sections = store.overview(user.id).map { (status,s) ->
+            status.name to Section(s.totalCount,s.films.map { it.response(call) })
+        }.toMap()
+        call.respond(Overview(sections))
+    }
+    get("/library/page") {
+        val user = call.requireAccount(store) ?: return@get
+        val params = call.request.queryParameters
+        val status = FilmStatus.entries.find { it.name == params["status"] } ?: throw BadRequestException("Invalid status")
+        val limit = call.pageLimit()
+        val cursor = params["cursor"]?.let {
+            if (!it.startsWith(prefix)) throw BadRequestException("Invalid cursor")
+            val parts = it.removePrefix(prefix).split('|')
+            if (parts.size != 3 || parts[0] != status.name) throw BadRequestException("Invalid cursor")
+            val time = runCatching { Instant.parse(parts[1]) }.getOrNull() ?: throw BadRequestException("Invalid cursor")
+            if (time.epochSecond !in 0..253402300799L) throw BadRequestException("Invalid cursor")
+            LibraryCursor(time,parts[2].toLongOrNull()?.takeIf { id -> id>0 } ?: throw BadRequestException("Invalid cursor"))
+        }
+        val rows = store.libraryPage(user.id,status,cursor,limit+1)
+        val page = rows.take(limit)
+        call.respond(Page(page.map { it.film.response(call) },if(rows.size>limit) page.last().let {
+            "${prefix}${status.name}|${it.time}|${it.film.id}"
+        } else null))
+    }
+}
