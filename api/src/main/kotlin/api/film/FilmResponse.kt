@@ -4,7 +4,11 @@ import catalog.film.CatalogCard
 import io.ktor.server.application.ApplicationCall
 import kotlinx.serialization.Serializable
 
-@Serializable internal data class RatingResponse(val value: Double, val source: String, val votes: Long?)
+@Serializable internal data class RatingResponse(
+    val value: Double,
+    val source: String,
+    val votes: Long?
+)
 
 @Serializable internal data class FilmResponse(
     val id: Long,

@@ -1,4 +1,4 @@
--- Apply after copying the six series cover JPEGs into media/pack-covers.
+-- Apply after loading the six series cover JPEGs into public.media_assets.
 BEGIN;
 LOCK TABLE series.pack_films IN SHARE MODE;
 DO $$ DECLARE affected integer; BEGIN

@@ -193,6 +193,129 @@
         }
       }
     },
+    "/admin/pack-covers/{file}": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "savePackCover",
+        "summary": "Добавить или заменить обложку",
+        "description": "Добавляет изображение в media_assets. Если обложка с указанным именем уже существует, заменяет её.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "description": "Имя файла обложки",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,154}\\.jpg$"
+            },
+            "example": "day.jpg"
+          },
+          {
+            "name": "X-Admin-Key",
+            "in": "header",
+            "required": true,
+            "description": "Ключ администратора",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "cover"
+                ],
+                "properties": {
+                  "cover": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "JPEG, не более 5 МБ"
+                  }
+                }
+              },
+              "encoding": {
+                "cover": {
+                  "contentType": "image/jpeg"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Обложка успешно сохранена",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "coverUrl": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "coverUrl"
+                  ]
+                },
+                "example": {
+                  "coverUrl": "/api/v1/pack-covers/day.jpg"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректное изображение или имя файла"
+          },
+          "401": {
+            "description": "Неверный административный ключ"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Admin"],
+        "operationId": "deletePackCover",
+        "summary": "Удалить обложку",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "day.jpg"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Обложка удалена"
+          },
+          "400": {
+            "description": "Некорректное имя файла"
+          },
+          "401": {
+            "description": "Ошибка авторизации"
+          },
+          "404": {
+            "description": "Обложка не найдена"
+          }
+        }
+      }
+    },
+
     "/admin/packs/{id}/publish": {
       "post": {
         "tags": [

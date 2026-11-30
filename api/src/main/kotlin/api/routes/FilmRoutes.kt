@@ -12,8 +12,8 @@ import catalog.FilmStore
 import io.ktor.server.routing.*
 
 fun Route.filmRoutes(store: FilmStore) = route("/api/v1") {
-    posterRoutes()
-    packCoverRoutes()
+    posterRoutes(store)
+    packCoverRoutes(store)
     authRoutes(store)
     profileRoutes(store)
     packRoutes(store, store)

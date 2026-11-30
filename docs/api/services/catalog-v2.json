@@ -27,6 +27,41 @@
       }
     }
   },
+  "delete": {
+    "tags": ["Admin"],
+    "operationId": "deletePackCover",
+    "summary": "Удалить обложку",
+    "security": [
+      {
+        "adminKey": []
+      }
+    ],
+    "parameters": [
+      {
+        "name": "file",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "example": "day.jpg"
+      }
+    ],
+    "responses": {
+      "204": {
+        "description": "Обложка удалена"
+      },
+      "400": {
+        "description": "Некорректное имя файла"
+      },
+      "401": {
+        "description": "Ошибка авторизации"
+      },
+      "404": {
+        "description": "Обложка не найдена"
+      }
+    }
+  },
   "paths": {
     "/api/v2/{type}/catalog": {
       "get": {

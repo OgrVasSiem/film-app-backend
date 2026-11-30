@@ -3,5 +3,11 @@ package catalog
 import catalog.auth.AuthStore
 import catalog.library.LibraryStore
 import catalog.packs.PackStore
+import catalog.recommendations.RecommendationsStore
+import catalog.recommendations.SystemStore
 
-interface FilmStore : catalog.recommendations.SystemStore, catalog.recommendations.RecommendationsStore, AuthStore, PackStore, LibraryStore
+interface FilmStore : SystemStore, RecommendationsStore, AuthStore, PackStore, LibraryStore {
+    suspend fun media(paths: List<String>): Map<String, MediaAsset>
+}
+
+data class MediaAsset(val mime: String,val bytes: ByteArray)

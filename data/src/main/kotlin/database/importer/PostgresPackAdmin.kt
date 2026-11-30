@@ -6,19 +6,32 @@ import catalog.packs.PackResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import java.io.IOException
 import java.sql.Connection
+import javax.imageio.ImageIO
 import javax.sql.DataSource
 
-private data class Pending(val id: Long, val title: String, val year: Int?, val external: Long?)
+private data class Pending(
+    val id: Long,
+    val title: String,
+    val year: Int?,
+    val external: Long?
+)
+
 private const val IMPORT_LOCK = 8925601421L
 
-internal class PostgresPackAdmin(private val source: DataSource, key: String, series: Boolean = false) : PackAdmin {
+internal class PostgresPackAdmin(
+    private val source: DataSource,
+    key: String,
+    series: Boolean = false
+) : PackAdmin {
     private val posters = PosterArchive()
     private val provider = PoiskKino(key, series)
     private val log = LoggerFactory.getLogger("CatalogImport")
 
-    override suspend fun sync(packId: Long) = process(packId,false)
-    override suspend fun backfill(packId: Long) = process(packId,true)
+    override suspend fun sync(packId: Long) = process(packId, false)
+
+    override suspend fun backfill(packId: Long) = process(packId, true)
 
     private suspend fun process(packId: Long, metadataOnly: Boolean): PackResult = withContext(Dispatchers.IO) {
         source.connection.use { db ->
@@ -28,13 +41,21 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                     return@use PackResult("NOT_FOUND")
                 val pending = db.prepareStatement(
                     """SELECT f.id, f.title, f.release_year,f.poiskkino_id FROM films f JOIN pack_films pf ON pf.film_id=f.id
-                       WHERE pf.pack_id=? AND ${if(metadataOnly) "f.poiskkino_id IS NOT NULL AND f.metadata_checked_at IS NULL" else "f.poiskkino_id IS NULL"} ORDER BY pf.position,f.id"""
+                       WHERE pf.pack_id=? AND ${if (metadataOnly) "f.poiskkino_id IS NOT NULL AND f.metadata_checked_at IS NULL" else "f.poiskkino_id IS NULL"} ORDER BY pf.position,f.id"""
                 ).use { q ->
                     q.setLong(1, packId)
-                    q.executeQuery().use { rows -> buildList {
-                        while (rows.next()) add(Pending(rows.getLong(1), rows.getString(2),
-                            rows.getObject(3, Int::class.javaObjectType), rows.getObject(4,Long::class.javaObjectType)))
-                    } }
+                    q.executeQuery().use { rows ->
+                        buildList {
+                            while (rows.next()) add(
+                                Pending(
+                                    rows.getLong(1),
+                                    rows.getString(2),
+                                    rows.getObject(3, Int::class.javaObjectType),
+                                    rows.getObject(4, Long::class.javaObjectType)
+                                )
+                            )
+                        }
+                    }
                 }
                 val events = mutableListOf<ImportEvent>()
                 var state = "DONE"
@@ -44,7 +65,9 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                     val result = try {
                         importFilm(db, packId, film)
                     } catch (e: ImportStopped) {
-                        if (e.reason == "TYPE_MISMATCH") e.reason else { state = e.reason; "PENDING" }
+                        if (e.reason == "TYPE_MISMATCH") e.reason else {
+                            state = e.reason; "PENDING"
+                        }
                     } catch (e: Exception) {
                         log.warn("Import paused pack={} film={} cause={}", packId, film.id, e.javaClass.simpleName)
                         state = "IMPORT_ERROR"
@@ -59,21 +82,23 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                     """SELECT f.id, f.title, f.poster_url FROM films f JOIN pack_films pf ON pf.film_id=f.id
                        WHERE pf.pack_id=? AND f.poster_url LIKE 'https://%'"""
                 ).use { q ->
-                    q.setLong(1,packId)
-                    q.executeQuery().use { rows -> buildList {
-                        while(rows.next()) add(Triple(rows.getLong(1),rows.getString(2),rows.getString(3)))
-                    } }
+                    q.setLong(1, packId)
+                    q.executeQuery().use { rows ->
+                        buildList {
+                            while (rows.next()) add(Triple(rows.getLong(1), rows.getString(2), rows.getString(3)))
+                        }
+                    }
                 }
-                for ((id,title,url) in remote) {
+                for ((id, title, url) in remote) {
                     try {
-                        val local = posters.save(url)
+                        val local = posters.save(db, url)
                         db.prepareStatement("UPDATE films SET poster_url=? WHERE id=? AND poster_url=?").use { q ->
-                            q.setString(1,local); q.setLong(2,id); q.setString(3,url); q.executeUpdate()
+                            q.setString(1, local); q.setLong(2, id); q.setString(3, url); q.executeUpdate()
                         }
                     } catch (e: Exception) {
-                        events += ImportEvent(id,title,"POSTER_PENDING")
+                        events += ImportEvent(id, title, "POSTER_PENDING")
                         if (state == "DONE") state = "POSTER_PENDING"
-                        log.warn("Poster pending film={} cause={}",id,e.javaClass.simpleName)
+                        log.warn("Poster pending film={} cause={}", id, e.javaClass.simpleName)
                     }
                 }
                 log.info("Import pack={} state={} processed={}", packId, state, events.size)
@@ -86,12 +111,14 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
 
     private fun importFilm(db: Connection, packId: Long, film: Pending): String {
         film.external?.let { external ->
-            val details = provider.details(db,external)
-            db.prepareStatement("""UPDATE films SET rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
+            val details = provider.details(db, external)
+            db.prepareStatement(
+                """UPDATE films SET rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
                 premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),metadata_checked_at=now()
-                WHERE poiskkino_id=?""").use { q ->
-                q.setObject(1,details.rating); q.setObject(2,details.votes); q.setObject(3,details.premiere)
-                q.setString(4,details.status); q.setLong(5,external); q.executeUpdate()
+                WHERE poiskkino_id=?"""
+            ).use { q ->
+                q.setObject(1, details.rating); q.setObject(2, details.votes); q.setObject(3, details.premiere)
+                q.setString(4, details.status); q.setLong(5, external); q.executeUpdate()
             }
             return "METADATA_CHECKED"
         }
@@ -108,12 +135,12 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                WHERE target.id=? AND target.title=? AND target.release_year=? AND target.poiskkino_id IS NULL
                  AND EXISTS (SELECT 1 FROM pack_films WHERE pack_id=? AND film_id=target.id)"""
         ).use { q ->
-            q.setString(1,film.title)
-            q.setInt(2,year)
-            q.setLong(3,film.id)
-            q.setString(4,film.title)
-            q.setInt(5,year)
-            q.setLong(6,packId)
+            q.setString(1, film.title)
+            q.setInt(2, year)
+            q.setLong(3, film.id)
+            q.setString(4, film.title)
+            q.setInt(5, year)
+            q.setLong(6, packId)
             q.executeUpdate() > 0
         }
         if (reused) return "REUSED_LOCAL"
@@ -135,9 +162,14 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                 q.setString(i++, details.description)
                 q.setObject(i++, details.minutes)
                 q.setString(i++, details.director)
-                q.setObject(i++,details.rating); q.setObject(i++,details.votes); q.setObject(i++,details.premiere); q.setString(i++,details.status)
+                q.setObject(i++, details.rating); q.setObject(i++, details.votes); q.setObject(
+                    i++,
+                    details.premiere
+                ); q.setString(i++, details.status)
                 for (list in listOf(details.actors, details.genres)) {
-                    q.setArray(i++, list.takeIf { it.isNotEmpty() }?.let { db.createArrayOf("text", it.toTypedArray()) })
+                    q.setArray(
+                        i++,
+                        list.takeIf { it.isNotEmpty() }?.let { db.createArrayOf("text", it.toTypedArray()) })
                 }
             }
             q.setLong(i++, film.id)
@@ -155,7 +187,7 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
 
     override suspend fun clearDecisions(userId: Long): PackResult = withContext(Dispatchers.IO) {
         source.connection.use { db ->
-            PackResult(if (db.flag("SELECT clear_user_decisions(?)",userId)) "DONE" else "NOT_FOUND")
+            PackResult(if (db.flag("SELECT clear_user_decisions(?)", userId)) "DONE" else "NOT_FOUND")
         }
     }
 
@@ -173,18 +205,32 @@ internal class PostgresPackAdmin(private val source: DataSource, key: String, se
                 """SELECT i.film_id,i.title,concat_ws(', ',
                     CASE WHEN trim(f.title)='' THEN 'title' END,
                     CASE WHEN release_year IS NULL THEN 'release_year' END,
-                    CASE WHEN coalesce(poster_url,'') NOT LIKE '/api/v1/posters/%' THEN 'poster_url' END,
+                    CASE WHEN coalesce(poster_url,'') NOT LIKE '/api/v1/posters/%' OR NOT EXISTS(SELECT 1 FROM public.media_assets m WHERE m.path=f.poster_url) THEN 'poster_url' END,
+                    CASE WHEN NOT EXISTS(SELECT 1 FROM film_packs p JOIN public.media_assets m ON m.path='/api/v1/pack-covers/'||p.cover_file WHERE p.id=i.pack_id) THEN 'cover_file' END,
                     CASE WHEN trim(description)='' THEN 'description' END)
                    FROM incomplete_pack_films i JOIN films f ON f.id=i.film_id WHERE i.pack_id=?"""
             ).use { q ->
                 q.setLong(1, packId)
-                q.executeQuery().use { rows -> buildList {
-                    while (rows.next()) add(ImportEvent(rows.getLong(1), rows.getString(2), rows.getString(3)))
-                } }
+                q.executeQuery().use { rows ->
+                    buildList {
+                        while (rows.next()) add(ImportEvent(rows.getLong(1), rows.getString(2), rows.getString(3)))
+                    }
+                }
             }
             PackResult(if (issues.isEmpty()) "EMPTY" else "INCOMPLETE", issues)
         }
     }
+
+    private val covers = CoverArchive(source)
+
+    override suspend fun saveCover(
+        file: String,
+        bytes: ByteArray
+    ): Boolean = covers.save(file, bytes)
+
+    override suspend fun deleteCover(
+        file: String
+    ): Boolean = covers.delete(file)
 
     private fun Connection.flag(sql: String, id: Long): Boolean = prepareStatement(sql).use { q ->
         q.setLong(1, id)
