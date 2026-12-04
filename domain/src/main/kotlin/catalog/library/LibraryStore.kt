@@ -10,7 +10,6 @@ data class LibraryEntry(val film: CatalogCard,val time: java.time.Instant)
 interface LibraryStore {
     suspend fun overview(accountId: Long): Map<FilmStatus,LibrarySection>
     suspend fun libraryPage(accountId: Long,status: FilmStatus,cursor: LibraryCursor?,fetch: Int): List<LibraryEntry>
-    suspend fun library(accountId: Long, status: FilmStatus): List<CatalogCard>
     suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus): Boolean
     suspend fun clearStatus(accountId: Long, filmId: Long)
 }

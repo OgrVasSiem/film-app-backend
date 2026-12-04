@@ -11,11 +11,11 @@ import javax.sql.DataSource
 
 internal class PostgresPackStore(private val source: DataSource) : PackStore {
     private val catalog = """
-        SELECT v.*, p.cover_file, (
+        SELECT v.*, (
             SELECT count(DISTINCT coalesce(f.poiskkino_id,-f.id)) FROM pack_films pf JOIN films f ON f.id=pf.film_id
             WHERE pf.pack_id=v.id AND NOT film_is_decided(?,f)
         ) AS remaining
-        FROM visible_film_packs v JOIN film_packs p ON p.id=v.id
+        FROM editorial_packs v
     """.trimIndent()
 
     override suspend fun packs(accountId: Long) =
@@ -23,16 +23,6 @@ internal class PostgresPackStore(private val source: DataSource) : PackStore {
 
     override suspend fun pack(id: Long, accountId: Long) =
         source.query("$catalog WHERE v.id=?", accountId, id, map = ::filmPack).singleOrNull()
-
-    override suspend fun packFilms(packId: Long, accountId: Long) = source.query(
-        """SELECT f.* FROM pack_films p JOIN films f ON f.id = p.film_id
-           JOIN visible_film_packs v ON v.id=p.pack_id
-           WHERE p.pack_id=? AND NOT EXISTS(SELECT 1 FROM pack_films other JOIN films alias ON alias.id=other.film_id
-            WHERE other.pack_id=p.pack_id AND alias.poiskkino_id=f.poiskkino_id AND (other.position,alias.id)<(p.position,f.id))
-           AND NOT film_is_decided(?,f)
-           ORDER BY p.position,f.id""",
-        packId, accountId, map = ::film
-    )
 
     override suspend fun filmPage(packId: Long, accountId: Long, cursor: FilmCursor?, fetch: Int): List<PositionedFilm> {
         val after = if (cursor == null) "" else "AND (p.position, f.id) > (?, ?)"
@@ -44,7 +34,7 @@ internal class PostgresPackStore(private val source: DataSource) : PackStore {
         parameters.add(fetch)
         return source.query(
             """SELECT f.*, p.position FROM pack_films p JOIN films f ON f.id=p.film_id
-               JOIN visible_film_packs v ON v.id=p.pack_id
+               JOIN editorial_packs v ON v.id=p.pack_id
                WHERE p.pack_id=? AND NOT EXISTS(SELECT 1 FROM pack_films other JOIN films alias ON alias.id=other.film_id
             WHERE other.pack_id=p.pack_id AND alias.poiskkino_id=f.poiskkino_id AND (other.position,alias.id)<(p.position,f.id))
            AND NOT film_is_decided(?,f) $after

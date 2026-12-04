@@ -11,7 +11,7 @@ data class PackResult(
     val events: List<ImportEvent> = emptyList()
 )
 
-interface PackAdmin {
+interface PackAdmin : PackEditor {
     suspend fun clearDecisions(userId: Long): PackResult
 
     suspend fun backfill(packId: Long): PackResult

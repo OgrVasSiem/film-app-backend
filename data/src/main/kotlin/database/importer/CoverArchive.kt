@@ -36,7 +36,7 @@ internal class CoverArchive(
                     data = EXCLUDED.data
                 """.trimIndent()
             ).use {
-                it.setString(1, "/api/v1/pack-covers/$file")
+                it.setString(1, "/api/pack-covers/$file")
                 it.setBytes(2, bytes)
                 it.executeUpdate() > 0
             }
@@ -49,7 +49,7 @@ internal class CoverArchive(
                 db.prepareStatement(
                     "DELETE FROM public.media_assets WHERE path = ?"
                 ).use { query ->
-                    query.setString(1, "/api/v1/pack-covers/$file")
+                    query.setString(1, "/api/pack-covers/$file")
                     query.executeUpdate() > 0
                 }
             }

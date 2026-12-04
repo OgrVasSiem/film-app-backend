@@ -24,7 +24,7 @@ internal class PostgresPackAdmin(
     private val source: DataSource,
     key: String,
     series: Boolean = false
-) : PackAdmin {
+) : PackAdmin, catalog.packs.PackEditor by PostgresPackEditor(source) {
     private val posters = PosterArchive()
     private val provider = PoiskKino(key, series)
     private val log = LoggerFactory.getLogger("CatalogImport")
@@ -130,7 +130,7 @@ internal class PostgresPackAdmin(
                rating_kp=cached.rating_kp,votes_kp=cached.votes_kp,premiere_world=cached.premiere_world,provider_status=cached.provider_status,metadata_checked_at=cached.metadata_checked_at,
                director=cached.director, actors=cached.actors, genres=cached.genres
                FROM (SELECT * FROM films WHERE lower(trim(title))=lower(trim(?)) AND release_year=?
-                     AND poiskkino_id IS NOT NULL AND poster_url LIKE '/api/v1/posters/%'
+                     AND poiskkino_id IS NOT NULL AND poster_url LIKE '/api/posters/%'
                      ORDER BY id LIMIT 1) cached
                WHERE target.id=? AND target.title=? AND target.release_year=? AND target.poiskkino_id IS NULL
                  AND EXISTS (SELECT 1 FROM pack_films WHERE pack_id=? AND film_id=target.id)"""
@@ -205,8 +205,8 @@ internal class PostgresPackAdmin(
                 """SELECT i.film_id,i.title,concat_ws(', ',
                     CASE WHEN trim(f.title)='' THEN 'title' END,
                     CASE WHEN release_year IS NULL THEN 'release_year' END,
-                    CASE WHEN coalesce(poster_url,'') NOT LIKE '/api/v1/posters/%' OR NOT EXISTS(SELECT 1 FROM public.media_assets m WHERE m.path=f.poster_url) THEN 'poster_url' END,
-                    CASE WHEN NOT EXISTS(SELECT 1 FROM film_packs p JOIN public.media_assets m ON m.path='/api/v1/pack-covers/'||p.cover_file WHERE p.id=i.pack_id) THEN 'cover_file' END,
+                    CASE WHEN coalesce(poster_url,'') NOT LIKE '/api/posters/%' OR NOT EXISTS(SELECT 1 FROM public.media_assets m WHERE m.path=f.poster_url) THEN 'poster_url' END,
+                    CASE WHEN NOT EXISTS(SELECT 1 FROM film_packs p JOIN public.media_assets m ON m.path='/api/pack-covers/'||p.cover_file WHERE p.id=i.pack_id) THEN 'cover_file' END,
                     CASE WHEN trim(description)='' THEN 'description' END)
                    FROM incomplete_pack_films i JOIN films f ON f.id=i.film_id WHERE i.pack_id=?"""
             ).use { q ->

@@ -8,5 +8,5 @@ import kotlinx.serialization.Serializable
     val availableCount: Long,
     val periodStart: String?,
     val nextRefreshAt: String?,
-    val coverUrl: String? = null
+    val coverUrl: String? = null, val title: String? = null
 )

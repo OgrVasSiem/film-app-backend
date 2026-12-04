@@ -14,7 +14,7 @@ import api.dto.ErrorResponse
 
 @Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long)
 @Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?)
-@Serializable private data class Pick(val film: FilmResponse?, val source: String)
+@Serializable private data class Pick(val film: FilmResponse?, val source: String, val completedToday: Boolean, val nextRefreshAt: String)
 
 internal fun ApplicationCall.pageLimit() = (request.queryParameters["limit"] ?: "10").toIntOrNull()
     ?.takeIf { it in 1..30 } ?: throw BadRequestException("Invalid limit")
@@ -28,7 +28,7 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
                 ?: throw BadRequestException("Invalid cursor")
         }
         val offset = cursor?.get(2)?.toInt() ?: 0
-        val result = store.recommendations(account.id,offset,limit,false)
+        val result = store.recommendations(account.id,offset,limit)
         if (cursor != null && cursor[1] != result.version)
             return@get call.respond(HttpStatusCode.Conflict, ErrorResponse("DECK_CHANGED","Restart from the first page"))
         val end = offset + result.films.size
@@ -37,9 +37,7 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
     }
     get("/recommendations/film") {
         val account = call.requireAccount(store) ?: return@get
-        val result = store.recommendations(account.id,0,1,true)
-        val film = result.films.firstOrNull()?.response(call)
-        val source = when { film == null -> "EXHAUSTED"; result.available > 0 -> "PERSONALIZED"; else -> "DISCOVERY" }
-        call.respond(Pick(film,source))
+        val result = store.dailyPick(account.id)
+        call.respond(Pick(result.film?.response(call), result.source, result.completedToday, result.nextRefreshAt))
     }
 }

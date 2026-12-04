@@ -1,5 +1,6 @@
 package database
 
+import catalog.recommendations.PeriodWindow
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import database.migration.DatabaseMigrator
@@ -14,6 +15,7 @@ class Database(
     private val pool = HikariDataSource(
         HikariConfig().apply {
             jdbcUrl = config.url
+            addDataSourceProperty("options", "-c film.catalog_zone=" + PeriodWindow.zone.id)
             username = config.user
             password = config.password
 
@@ -28,6 +30,7 @@ class Database(
 
     private val seriesPool = HikariDataSource(HikariConfig().apply {
         jdbcUrl = config.url
+        addDataSourceProperty("options", "-c film.catalog_zone=" + PeriodWindow.zone.id)
         username = config.user
         password = config.password
         maximumPoolSize = config.maximumPoolSize

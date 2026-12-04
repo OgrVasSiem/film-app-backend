@@ -22,7 +22,7 @@ private data class Cards(val items: List<FilmResponse>, val nextCursor: String?)
 internal fun Route.typedRoutes(
     type: String,
     store: FilmStore
-) = route("/api/v2/$type") {
+) = route("/api/$type") {
     val prefix = "$type|"
 
     recommendationRoutes(
@@ -53,7 +53,8 @@ internal fun Route.typedRoutes(
 
     get("/catalog") {
         val user = call.requireAccount(store) ?: return@get
-        val rec = store.recommendations(user.id, 0, 1, true)
+        val rec = store.recommendations(user.id, 0, 0)
+        val pick = store.dailyPick(user.id)
         val packs = store.packs(user.id).map { it.response(user.premium) }
         val today = LocalDate.now(PeriodWindow.zone)
         val sections = buildList {
@@ -69,23 +70,26 @@ internal fun Route.typedRoutes(
             add(
                 CatalogSection(
                     key = "SINGLE",
-                    state = if (rec.films.isEmpty()) "EXHAUSTED" else "READY",
-                    availableCount = rec.films.size.toLong(),
+                    state = if (pick.completedToday || pick.film == null) "EXHAUSTED" else "READY",
+                    availableCount = if (pick.completedToday || pick.film == null) 0 else 1,
                     periodStart = null,
-                    nextRefreshAt = null,
+                    nextRefreshAt = pick.nextRefreshAt,
                 )
             )
             for (kind in PeriodKind.entries) {
                 val w = PeriodWindow.current(kind, today)
-                val n = store.periodPage(user.id, user.premium, w, 0, 0).total
+                val result = store.periodPage(user.id, user.premium, w, 0, 0)
+                val n=result.total
+                val end=if(kind==PeriodKind.HOLIDAY) result.date?.plusDays(1) ?: w.next else w.next
                 add(
                     CatalogSection(
                         key = kind.name,
                         state = if (n == 0L) "EXHAUSTED" else "READY",
                         availableCount = n,
-                        periodStart = w.start.toString(),
-                        nextRefreshAt = w.next.atStartOfDay(PeriodWindow.zone).toInstant().toString(),
-                        coverUrl = "/api/v1/pack-covers/${type}_${kind.name.lowercase()}.jpg"
+                        periodStart = (result.date ?: w.start).toString(),
+                        nextRefreshAt = end.atStartOfDay(PeriodWindow.zone).toInstant().toString(),
+                        coverUrl = if(kind==PeriodKind.DAY) "/api/pack-covers/${type}_day.jpg" else result.cover?.let { "/api/pack-covers/$it" },
+                        title=result.title
                     )
                 )
             }
@@ -117,18 +121,16 @@ internal fun Route.typedRoutes(
         val limit = call.pageLimit()
         val w = PeriodWindow.current(key)
         val scope = type + "|" + key.name + "|"
-        val version = w.next.toString() + "|" + user.premium
-        val after = call.request.queryParameters["cursor"]?.let { raw ->
-            if (!raw.startsWith(scope)) throw BadRequestException("Invalid cursor")
-            val parts = raw.removePrefix(scope).split('|')
-            if (parts.size != 3) throw BadRequestException("Invalid cursor")
-            if (parts.take(2).joinToString("|") != version) return@get call.respond(
-                HttpStatusCode.Conflict,
-                ErrorResponse("DECK_CHANGED", "Restart from the first page")
-            )
-            parts.last().toLongOrNull()?.takeIf { it > 0 } ?: throw BadRequestException("Invalid cursor")
-        } ?: 0
-        val rows = store.periodPage(user.id, user.premium, w, after, limit + 1).items
+        val cursor=call.request.queryParameters["cursor"]?.let {
+            if(!it.startsWith(scope)) throw BadRequestException("Invalid cursor")
+            it.removePrefix(scope).split('|').also { parts -> if(parts.size!=2) throw BadRequestException("Invalid cursor") }
+        }
+        val after=cursor?.let { it.last().toLongOrNull()?.takeIf { pos -> pos>0 } ?: throw BadRequestException("Invalid cursor") } ?: 0L
+        val result=store.periodPage(user.id,user.premium,w,after,limit+1)
+        val version=(result.date ?: w.start).toString()+":"+result.revision+":"+user.premium
+        if(cursor!=null && cursor.first()!=version) return@get call.respond(HttpStatusCode.Conflict,ErrorResponse("DECK_CHANGED","Restart from the first page"))
+        if(result.locked) return@get call.respond(HttpStatusCode.Forbidden,ErrorResponse("PREMIUM_REQUIRED","Premium access required"))
+        val rows=result.items
         val page = rows.take(limit)
         call.respond(
             Cards(

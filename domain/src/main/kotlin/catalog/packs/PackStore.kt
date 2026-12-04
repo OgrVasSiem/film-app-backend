@@ -14,5 +14,4 @@ interface PackStore {
     ): List<PositionedFilm>
     suspend fun packs(accountId: Long): List<FilmPack>
     suspend fun pack(id: Long, accountId: Long): FilmPack?
-    suspend fun packFilms(packId: Long, accountId: Long): List<CatalogCard>
 }

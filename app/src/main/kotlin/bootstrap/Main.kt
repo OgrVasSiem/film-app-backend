@@ -11,6 +11,13 @@ import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.engine.addShutdownHook
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.sql.SQLException
 import org.slf4j.LoggerFactory
 import api.plugins.configureRequestId
 
@@ -32,6 +39,19 @@ fun main() {
             configureRequestLogging()
             configureSerialization()
             configureRouting(database.filmStore, database.seriesStore, database.packAdmin, database.seriesAdmin, System.getenv("CATALOG_ADMIN_KEY").orEmpty())
+            routing {
+                get("/health/ready") {
+                    val ready = withContext(Dispatchers.IO) {
+                        try {
+                            database.checkConnection()
+                            true
+                        } catch (_: SQLException) {
+                            false
+                        }
+                    }
+                    call.respond(if (ready) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable)
+                }
+            }
             configureRequestId()
             configureErrorHandling()
         }

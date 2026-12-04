@@ -14,7 +14,6 @@ import io.ktor.utils.io.readRemaining
 import kotlinx.io.IOException
 import kotlinx.io.readByteArray
 import kotlinx.serialization.Serializable
-import java.security.MessageDigest
 
 @Serializable private data class Event(val filmId: Long, val title: String, val result: String)
 @Serializable private data class Report(val state: String, val events: List<Event>)
@@ -24,6 +23,7 @@ fun Route.packAdminRoutes(
     secret: String,
     path: String = "/admin/packs"
 ) {
+    editorRoutes(admin, secret, path)
     if (path == "/admin/packs") {
 
         packCoverAdminRoutes(
@@ -57,15 +57,7 @@ private fun Route.packCoverAdminRoutes(
 ) {
     put("/admin/pack-covers/{file}") {
 
-        val provided = call.request.headers["X-Admin-Key"].orEmpty()
-
-        if (
-            secret.isEmpty() ||
-            !MessageDigest.isEqual(
-                secret.toByteArray(),
-                provided.toByteArray()
-            )
-        ) {
+        if (!call.hasAdminKey(secret)) {
             call.respond(HttpStatusCode.Unauthorized)
             return@put
         }
@@ -136,21 +128,13 @@ private fun Route.packCoverAdminRoutes(
         call.respond(
             HttpStatusCode.OK,
             CoverUploadResponse(
-                coverUrl = "/api/v1/pack-covers/$file"
+                coverUrl = "/api/pack-covers/$file"
             )
         )
     }
 
     delete("/admin/pack-covers/{file}") {
-        val provided = call.request.headers["X-Admin-Key"].orEmpty()
-
-        if (
-            secret.isEmpty() ||
-            !MessageDigest.isEqual(
-                secret.toByteArray(),
-                provided.toByteArray()
-            )
-        ) {
+        if (!call.hasAdminKey(secret)) {
             call.respond(HttpStatusCode.Unauthorized)
             return@delete
         }
@@ -180,8 +164,7 @@ private data class CoverUploadResponse(
 )
 
 private suspend fun ApplicationCall.runAdmin(secret: String, action: suspend (Long) -> PackResult) {
-    val provided = request.headers["X-Admin-Key"].orEmpty()
-    if (secret.isEmpty() || !MessageDigest.isEqual(secret.toByteArray(), provided.toByteArray())) {
+    if (!hasAdminKey(secret)) {
         respond(HttpStatusCode.Unauthorized, Report("UNAUTHORIZED", emptyList()))
         return
     }

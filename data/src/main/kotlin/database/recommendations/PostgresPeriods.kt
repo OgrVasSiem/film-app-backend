@@ -9,8 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal class PostgresPeriods(private val source: DataSource, private val type: String) : SystemStore {
-    private val sizes = mapOf(PeriodKind.DAY to 5, PeriodKind.WEEK to 12, PeriodKind.MONTH to 24)
-        .mapValues { (kind,default) -> (System.getenv("CATALOG_SIZE_"+kind.name)?.toInt() ?: default).also { require(it > 0) } }
+    private val daySize = (System.getenv("CATALOG_SIZE_DAY")?.toInt() ?: 5).also { require(it > 0) }
 
     override suspend fun detail(viewer: Long, id: Long) = source.query(
         """SELECT f.* FROM films f WHERE id=? AND (EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND film_id=f.id)
@@ -28,7 +27,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
     ) { it.getString(1) }.single()
 
     private fun snapshot(db: Connection, w: PeriodWindow, premium: Boolean) {
-        val size = sizes.getValue(w.kind)
+        val size = daySize
         val key = type+"|"+w.kind+"|"+premium
         db.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))").use { q ->
             q.setString(1,key); q.execute()
@@ -46,7 +45,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
     }
 
     override suspend fun periodPage(viewer: Long,premium: Boolean,window: PeriodWindow,after: Long,limit: Int): SystemPage =
-        withContext(Dispatchers.IO) { source.connection.use { db ->
+        if(window.kind != PeriodKind.DAY) manualPage(viewer,premium,window,after,limit) else withContext(Dispatchers.IO) { source.connection.use { db ->
             db.autoCommit=false
             try {
                 val w = window
@@ -76,4 +75,34 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
                 result
             } catch (e: Exception) { db.rollback(); throw e }
         } }
+
+    private suspend fun manualPage(viewer:Long,premium:Boolean,w:PeriodWindow,after:Long,limit:Int):SystemPage {
+        val rows = source.query("""WITH assignment AS (
+            SELECT * FROM active_deck(?,?)
+        ), pack AS (
+            SELECT p.*,a.starts,p.xmin::text AS publication FROM assignment a JOIN film_packs p ON p.id=a.pack_id
+            JOIN ready_packs v ON v.id=p.id
+        ), members AS (
+            SELECT f.*,pf.position FROM pack_films pf JOIN pack p ON p.id=pf.pack_id JOIN films f ON f.id=pf.film_id
+        ), unique_cards AS (
+            SELECT DISTINCT ON(coalesce(poiskkino_id,-id)) * FROM members ORDER BY coalesce(poiskkino_id,-id),position,id
+        ), numbered AS (
+            SELECT id,row_number() OVER(ORDER BY position,id) pos FROM unique_cards
+        ), available AS (
+            SELECT n.pos,f.* FROM numbered n JOIN films f USING(id) WHERE NOT film_is_decided(?,f)
+            AND EXISTS(SELECT 1 FROM pack WHERE NOT premium OR ?)
+        ), summary AS (
+            SELECT (SELECT count(*) FROM available) n,
+            md5(coalesce((SELECT to_jsonb(p)::text FROM pack p),'') ||
+                coalesce((SELECT string_agg(to_jsonb(m)::text,',' ORDER BY position,id) FROM members m),'')) rev
+        )
+        SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.* FROM summary s LEFT JOIN pack p ON true
+        LEFT JOIN (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?) page ON true ORDER BY page.pos""",
+            w.kind.name,w.start,viewer,premium,after,limit) { r ->
+            val summary=SystemPage(r.getLong("n"),emptyList(),r.getString("pack_title"),r.getString("cover_file"),
+                r.getDate("starts")?.toLocalDate(),r.getString("rev"),r.getBoolean("premium") && !premium)
+            summary to r.getObject("id")?.let { SystemItem(r.getLong("pos"),film(r)) }
+        }
+        return rows.first().first.copy(items=rows.mapNotNull { it.second })
+    }
 }

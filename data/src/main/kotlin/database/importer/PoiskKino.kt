@@ -24,6 +24,10 @@ private fun normalize(value: String) = value.trim().lowercase(Locale.ROOT).repla
     .replace(Regex("\\s+"), " ")
 
 internal class PoiskKino(private val key: String, private val series: Boolean) {
+    private val apiHost = when (System.getenv("POISKKINO_REGION")) {
+        "EU" -> "eu-api.poiskkino.dev"
+        else -> "api.poiskkino.dev"
+    }
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build()
 
     internal fun accepts(item: JsonObject): Boolean {
@@ -38,7 +42,7 @@ internal class PoiskKino(private val key: String, private val series: Boolean) {
 
     private fun get(db: Connection, path: String): JsonObject {
         if (key.isBlank()) throw ImportStopped("KEY_MISSING")
-        val request = HttpRequest.newBuilder(URI.create("https://api.poiskkino.dev/v1.5/" + path))
+        val request = HttpRequest.newBuilder(URI.create("https://$apiHost/v1.5/$path"))
             .header("X-API-KEY", key).timeout(Duration.ofSeconds(20)).GET().build()
         db.reserveRequest()
         val response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))

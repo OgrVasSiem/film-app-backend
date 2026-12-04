@@ -29,7 +29,7 @@ internal fun FilmPack.response(hasPremium: Boolean) =
         description = description,
         premium = this.premium,
         locked = premium && !hasPremium,
-        coverUrl = "/api/v1/pack-covers/$coverFile",
+        coverUrl = "/api/pack-covers/$coverFile",
         isCompleted = isCompleted,
         availableCount = if (premium && !hasPremium) {
             0

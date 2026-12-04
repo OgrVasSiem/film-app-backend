@@ -7,14 +7,8 @@ import database.jdbc.query
 import javax.sql.DataSource
 
 internal class PostgresLibraryStore(private val source: DataSource) : LibraryStore {
-    override suspend fun library(accountId: Long, status: FilmStatus) = source.query(
-        """SELECT f.* FROM film_library l JOIN films f ON f.id=l.film_id
-           WHERE account_id=? AND status=? ORDER BY updated_at DESC,f.id""",
-        accountId,status.name,map=::film
-    )
-
     override suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus) =
-        source.query("SELECT change_decision(?,?,?)",account.id,filmId,status.name) { it.getBoolean(1) }.single()
+        source.query("SELECT decide_and_complete_daily_pick(?,?,?)",account.id,filmId,status.name) { it.getBoolean(1) }.single()
 
     override suspend fun clearStatus(accountId: Long, filmId: Long) {
         source.query("SELECT change_decision(?,?,NULL)",accountId,filmId) { it.getBoolean(1) }

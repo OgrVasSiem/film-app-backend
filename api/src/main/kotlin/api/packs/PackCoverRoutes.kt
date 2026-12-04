@@ -13,7 +13,7 @@ internal fun Route.packCoverRoutes(store: FilmStore) {
     get("/pack-covers/{file}") {
         val name = call.parameters["file"] ?: throw NotFoundException()
         if (!coverName.matches(name)) throw NotFoundException()
-        val path = "/api/v1/pack-covers/$name"
+        val path = "/api/pack-covers/$name"
         val image = store.media(listOf(path))[path] ?: throw NotFoundException()
         call.respondBytes(image.bytes,ContentType.parse(image.mime))
     }

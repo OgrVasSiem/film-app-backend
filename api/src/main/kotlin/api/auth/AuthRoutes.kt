@@ -18,12 +18,6 @@ internal fun Route.authRoutes(store: AuthStore) {
         val session = store.start()
         call.respond(HttpStatusCode.Created, SessionResponse(session.token,session.account.response()))
     }
-    post("/auth/register") {
-        val (login, password) = call.credentials()
-        val account = store.register(login, password)
-            ?: return@post call.respond(HttpStatusCode.Conflict, ErrorResponse("LOGIN_TAKEN", "Login already in use"))
-        call.respond(HttpStatusCode.Created, SessionResponse(store.createSession(account.id), account.response()))
-    }
     post("/auth/login") {
         val (login, password) = call.credentials()
         val account = store.signIn(login, password)
@@ -31,6 +25,7 @@ internal fun Route.authRoutes(store: AuthStore) {
         call.respond(SessionResponse(store.createSession(account.id), account.response()))
     }
     post("/auth/logout") {
+        call.requireAccount(store) ?: return@post
         call.token()?.let { store.endSession(it) }
         call.respond(HttpStatusCode.NoContent)
     }

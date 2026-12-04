@@ -14,7 +14,7 @@ internal class PosterArchive {
 
     fun save(db: java.sql.Connection, url: String): String {
         val hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(url.toByteArray()))
-        val path = "/api/v1/posters/$hash.jpg"
+        val path = "/api/posters/$hash.jpg"
         db.prepareStatement("SELECT 1 FROM public.media_assets WHERE path=?").use { q ->
             q.setString(1,path)
             if(q.executeQuery().use { it.next() }) return path

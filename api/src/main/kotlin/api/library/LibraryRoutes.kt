@@ -16,12 +16,6 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.Serializable
 
 internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
-    get("/library") {
-        val account = call.requireAccount(auth) ?: return@get
-        val status = FilmStatus.entries.find { it.name == call.request.queryParameters["status"] }
-            ?: throw BadRequestException("Invalid library status")
-        call.respond(store.library(account.id, status).map { it.response(call) })
-    }
     put("/library/{id}") {
         val account = call.requireAccount(auth) ?: return@put
         if (!store.setStatus(account, call.positiveId(), call.receive<StatusRequest>().status)) {

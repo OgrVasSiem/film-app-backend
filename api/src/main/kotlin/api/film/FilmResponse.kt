@@ -26,7 +26,7 @@ import kotlinx.serialization.Serializable
 )
 
 internal fun CatalogCard.response(call: ApplicationCall) = with(fields) { FilmResponse(
-    id, title, description, posterUrl?.takeIf { it.startsWith("/api/v1/posters/") }?.let { path ->
+    id, title, description, posterUrl?.takeIf { it.startsWith("/api/posters/") }?.let { path ->
         val origin = System.getenv("PUBLIC_BASE_URL")?.trimEnd('/')?.takeIf { it.isNotEmpty() }
             ?: (call.request.local.scheme + "://" + call.request.headers["Host"])
         origin + path

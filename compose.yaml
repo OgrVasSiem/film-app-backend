@@ -38,8 +38,6 @@ services:
       POISKKINO_API_KEY: ${POISKKINO_API_KEY:-}
       CATALOG_TIME_ZONE: ${CATALOG_TIME_ZONE:-Europe/Moscow}
       CATALOG_SIZE_DAY: ${CATALOG_SIZE_DAY:-5}
-      CATALOG_SIZE_WEEK: ${CATALOG_SIZE_WEEK:-12}
-      CATALOG_SIZE_MONTH: ${CATALOG_SIZE_MONTH:-24}
       CATALOG_ADMIN_KEY: ${CATALOG_ADMIN_KEY:-}
       SERVER_HOST: "0.0.0.0"
       SERVER_PORT: "8080"
@@ -57,20 +55,26 @@ services:
         condition: service_healthy
 
 
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://127.0.0.1:8080/health/ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     stop_grace_period: 15s
 
   swagger:
     image: swaggerapi/swagger-ui:v5.17.14
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8082:8082"
     environment:
       URL: /openapi.json
       VALIDATOR_URL: none
     volumes:
-      - ./docs/api/services:/usr/share/nginx/html/services:ro
       - ./docs/api/openapi.json:/usr/share/nginx/html/openapi.json:ro
       - ./deploy/swagger/swagger-proxy.conf:/etc/nginx/conf.d/film-proxy.conf:ro
 

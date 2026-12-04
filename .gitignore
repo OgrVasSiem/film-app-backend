@@ -48,3 +48,5 @@ bin/
 .env.*
 !.env.example
 .env.docker
+*.dump
+*.backup

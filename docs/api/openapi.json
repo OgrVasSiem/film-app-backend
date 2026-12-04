@@ -2,7 +2,8 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Film App API",
-    "version": "1.0"
+    "version": "1.0",
+    "description": "Откройте Authorize и введите CATALOG_ADMIN_KEY в adminKey. Создайте черновик (POST), загрузите JPEG (поле cover), синхронизируйте новые карточки и опубликуйте пак. Для редактирования скопируйте id из списка. PATCH принимает только изменяемые поля; items заменяет весь состав."
   },
   "components": {
     "securitySchemes": {
@@ -115,6 +116,192 @@
           "premiereDate",
           "contentType"
         ]
+      },
+      "EditorItem": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9999
+              }
+            },
+            "required": [
+              "title",
+              "year"
+            ]
+          }
+        ]
+      },
+      "CreatePack": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "premium": {
+            "type": "boolean"
+          },
+          "coverFile": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditorItem"
+            },
+            "description": "Весь состав в порядке показа. Пустой массив очищает пак. Без поля items состав сохраняется."
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "EditPack": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "premium": {
+            "type": "boolean"
+          },
+          "coverFile": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EditorItem"
+            },
+            "description": "Весь состав в порядке показа. Пустой массив очищает пак. Без поля items состав сохраняется."
+          }
+        }
+      },
+      "PackSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "premium": {
+            "type": "boolean"
+          },
+          "coverFile": {
+            "type": "string"
+          },
+          "published": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LocalCard": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9999,
+            "nullable": true
+          }
+        }
+      },
+      "EditorPack": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PackSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64",
+                      "minimum": 1
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "year": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9999,
+                      "nullable": true
+                    },
+                    "imported": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "ScheduleEntry": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "packId": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -124,34 +311,208 @@
     }
   ],
   "paths": {
-    "/api/v1/auth/register": {
-      "$ref": "services/auth.json#/paths/~1api~1v1~1auth~1register"
+    "/api/auth/login": {
+      "post": {
+        "summary": "Вход",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "login": {
+                          "type": "string"
+                        },
+                        "premium": {
+                          "type": "boolean"
+                        },
+                        "adsEnabled": {
+                          "type": "boolean"
+                        },
+                        "passwordProtected": {
+                          "type": "boolean"
+                        },
+                        "streakDays": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "login",
+                        "premium",
+                        "adsEnabled",
+                        "passwordProtected",
+                        "streakDays"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "account"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "example": "movie_fan"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "login",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "login"
+      }
     },
-    "/api/v1/auth/login": {
-      "$ref": "services/auth.json#/paths/~1api~1v1~1auth~1login"
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Выход",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "logout",
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     },
-    "/api/v1/auth/logout": {
-      "$ref": "services/auth.json#/paths/~1api~1v1~1auth~1logout"
-    },
-    "/api/v1/me": {
-      "$ref": "services/profile.json#/paths/~1api~1v1~1me"
-    },
-    "/api/v1/packs": {
-      "$ref": "services/packs.json#/paths/~1api~1v1~1packs"
-    },
-    "/api/v1/packs/{id}/films": {
-      "$ref": "services/packs.json#/paths/~1api~1v1~1packs~1{id}~1films"
-    },
-    "/api/v1/library": {
-      "$ref": "services/library.json#/paths/~1api~1v1~1library"
-    },
-    "/api/v1/library/{id}": {
-      "$ref": "services/library.json#/paths/~1api~1v1~1library~1{id}"
+    "/api/me": {
+      "get": {
+        "summary": "Мой профиль",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "premium": {
+                      "type": "boolean"
+                    },
+                    "adsEnabled": {
+                      "type": "boolean"
+                    },
+                    "passwordProtected": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "premium",
+                    "adsEnabled",
+                    "passwordProtected",
+                    "streakDays"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "getProfile"
+      },
+      "delete": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "deleteProfile",
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "confirmed"
+                ]
+              }
+            }
+          }
+        }
+      }
     },
     "/admin/packs/{id}/sync": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · фильмы"
         ],
         "summary": "Импортировать фильмы пака",
         "operationId": "syncPack",
@@ -196,7 +557,7 @@
     "/admin/pack-covers/{file}": {
       "put": {
         "tags": [
-          "Admin"
+          "Обложки"
         ],
         "operationId": "savePackCover",
         "summary": "Добавить или заменить обложку",
@@ -266,7 +627,7 @@
                   ]
                 },
                 "example": {
-                  "coverUrl": "/api/v1/pack-covers/day.jpg"
+                  "coverUrl": "/api/pack-covers/day.jpg"
                 }
               }
             }
@@ -280,7 +641,9 @@
         }
       },
       "delete": {
-        "tags": ["Admin"],
+        "tags": [
+          "Обложки"
+        ],
         "operationId": "deletePackCover",
         "summary": "Удалить обложку",
         "security": [
@@ -315,11 +678,10 @@
         }
       }
     },
-
     "/admin/packs/{id}/publish": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · фильмы"
         ],
         "summary": "Опубликовать готовый пак",
         "operationId": "publishPack",
@@ -361,26 +723,40 @@
         }
       }
     },
-    "/api/v1/pack-covers/{file}": {
-      "$ref": "services/packs.json#/paths/~1api~1v1~1pack-covers~1{file}"
-    },
-    "/api/v1/packs/catalog": {
-      "$ref": "services/packs.json#/paths/~1api~1v1~1packs~1catalog"
-    },
-    "/api/v1/packs/{id}/films/page": {
-      "$ref": "services/packs.json#/paths/~1api~1v1~1packs~1{id}~1films~1page"
-    },
-    "/api/v1/recommendations/deck": {
-      "$ref": "services/recommendations.json#/paths/~1api~1v1~1recommendations~1deck"
-    },
-    "/api/v1/recommendations/film": {
-      "$ref": "services/recommendations.json#/paths/~1api~1v1~1recommendations~1film"
-    },
-    "/api/v1/library/overview": {
-      "$ref": "services/library.json#/paths/~1api~1v1~1library~1overview"
-    },
-    "/api/v1/library/page": {
-      "$ref": "services/library.json#/paths/~1api~1v1~1library~1page"
+    "/api/pack-covers/{file}": {
+      "get": {
+        "tags": [
+          "Packs"
+        ],
+        "operationId": "getPackCover",
+        "security": [],
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Local cover image",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown file"
+          }
+        }
+      }
     },
     "/admin/users/{id}/decisions": {
       "delete": {
@@ -419,7 +795,7 @@
         "description": "ID аккаунта. Атомарно очищает три раздела библиотеки, жанровый интерес и прогресс. Повтор возвращает DONE."
       }
     },
-    "/api/v1/posters/{file}": {
+    "/api/posters/{file}": {
       "get": {
         "tags": [
           "Packs"
@@ -454,52 +830,1185 @@
         }
       }
     },
-    "/api/v1/auth/start": {
-      "$ref": "services/auth.json#/paths/~1api~1v1~1auth~1start"
+    "/api/auth/start": {
+      "post": {
+        "summary": "Создать профиль без пароля и выдать сессию",
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string"
+                    },
+                    "account": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "login": {
+                          "type": "string"
+                        },
+                        "premium": {
+                          "type": "boolean"
+                        },
+                        "adsEnabled": {
+                          "type": "boolean"
+                        },
+                        "passwordProtected": {
+                          "type": "boolean"
+                        },
+                        "streakDays": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "login",
+                        "premium",
+                        "adsEnabled",
+                        "passwordProtected",
+                        "streakDays"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "account"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "tags": [
+          "Auth"
+        ],
+        "operationId": "startAccount"
+      }
     },
-    "/api/v1/me/password": {
-      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1password"
+    "/api/me/password": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "protectProfile",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "premium": {
+                      "type": "boolean"
+                    },
+                    "adsEnabled": {
+                      "type": "boolean"
+                    },
+                    "passwordProtected": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "premium",
+                    "adsEnabled",
+                    "passwordProtected",
+                    "streakDays"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "409": {
+            "description": "ALREADY_PROTECTED"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "format": "password"
+                  }
+                },
+                "required": [
+                  "password"
+                ]
+              }
+            }
+          }
+        }
+      }
     },
-    "/api/v1/me/login": {
-      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1login"
+    "/api/me/login": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "renameLogin",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "premium": {
+                      "type": "boolean"
+                    },
+                    "adsEnabled": {
+                      "type": "boolean"
+                    },
+                    "passwordProtected": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "premium",
+                    "adsEnabled",
+                    "passwordProtected",
+                    "streakDays"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "409": {
+            "description": "LOGIN_TAKEN"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "login"
+                ]
+              }
+            }
+          }
+        }
+      }
     },
-    "/api/v1/me/login-availability": {
-      "$ref": "services/profile.json#/paths/~1api~1v1~1me~1login-availability"
+    "/api/me/login-availability": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "checkLogin",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "login": {
+                      "type": "string"
+                    },
+                    "available": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "login",
+                    "available"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "login",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
     },
-    "/api/v2/{type}/catalog": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1catalog"
+    "/api/{type}/catalog": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getCatalogWithCovers",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Personalized catalog with cover URLs",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "packs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "premium": {
+                            "type": "boolean"
+                          },
+                          "locked": {
+                            "type": "boolean"
+                          },
+                          "coverUrl": {
+                            "type": "string",
+                            "example": "/api/pack-covers/mind.jpg"
+                          },
+                          "isCompleted": {
+                            "type": "boolean"
+                          },
+                          "availableCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "description",
+                          "premium",
+                          "locked",
+                          "coverUrl",
+                          "isCompleted"
+                        ]
+                      }
+                    },
+                    "recommendations": {
+                      "type": "object",
+                      "properties": {
+                        "deckState": {
+                          "type": "string",
+                          "enum": [
+                            "NEEDS_SELECTION",
+                            "READY",
+                            "EXHAUSTED"
+                          ],
+                          "description": "No decisions, matching cards available, or exhausted."
+                        },
+                        "availableCount": {
+                          "type": "integer",
+                          "format": "int64"
+                        }
+                      },
+                      "required": [
+                        "deckState",
+                        "availableCount"
+                      ]
+                    },
+                    "contentType": {
+                      "type": "string",
+                      "enum": [
+                        "films",
+                        "series"
+                      ]
+                    },
+                    "sections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "key",
+                          "state",
+                          "availableCount",
+                          "periodStart",
+                          "nextRefreshAt"
+                        ],
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "FOR_YOU",
+                              "SINGLE",
+                              "DAY",
+                              "HOLIDAY",
+                              "MONTH",
+                              "EDITORIAL"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "availableCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "periodStart": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date"
+                          },
+                          "nextRefreshAt": {
+                            "type": "string",
+                            "nullable": true,
+                            "format": "date-time"
+                          },
+                          "coverUrl": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "packs",
+                    "recommendations",
+                    "sections",
+                    "contentType"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Use the cached catalog; no response body",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "description": "packs и EDITORIAL содержат готовые опубликованные паки без календарных назначений. HOLIDAY и MONTH показывают готовый назначенный пак независимо от published. SINGLE remains present after completion with availableCount=0, state=EXHAUSTED and nextRefreshAt set to the next day."
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/packs/{id}/films/page": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1packs~1{id}~1films~1page"
+    "/api/{type}/packs/{id}/films/page": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getPackFilmPage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remaining cards in swipe order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or limit"
+          },
+          "403": {
+            "description": "Premium required"
+          },
+          "404": {
+            "description": "Unknown pack"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/library": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library"
+    "/api/{type}/library/{id}": {
+      "put": {
+        "summary": "Изменить статус фильма",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "WILL_WATCH",
+                      "WONT_WATCH",
+                      "WATCHED"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "setFilmStatus"
+      },
+      "delete": {
+        "summary": "Сбросить статус фильма",
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "clearFilmStatus"
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/library/{id}": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1{id}"
+    "/api/{type}/library/overview": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getLibraryOverview",
+        "description": "Newest decision first, ties by ascending film ID.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sections": {
+                      "type": "object",
+                      "properties": {
+                        "WILL_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WATCHED": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        },
+                        "WONT_WATCH": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "WILL_WATCH",
+                        "WATCHED",
+                        "WONT_WATCH"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "sections"
+                  ]
+                },
+                "example": {
+                  "sections": {
+                    "WILL_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WATCHED": {
+                      "totalCount": 0,
+                      "items": []
+                    },
+                    "WONT_WATCH": {
+                      "totalCount": 0,
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/library/overview": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1overview"
+    "/api/{type}/library/page": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getLibraryPage",
+        "description": "Порядок updated_at DESC, id ASC. Курсор привязан к типу и статусу. Передавать без изменений.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WILL_WATCH",
+                "WATCHED",
+                "WONT_WATCH"
+              ]
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/library/page": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1library~1page"
+    "/api/{type}/recommendations/deck": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getRecommendationDeck",
+        "description": "Каждое положительное произведение даёт жанру 1/N, где N — число его уникальных жанров. G — средний суммарный вес жанров кандидата. Y — среднее 1/(1+разница лет по модулю) по известным годам положительных выборов. Если сравнимых лет нет, Y=0. score=G*(1+0.15*Y). Порядок по score DESC, затем id ASC. Персональная колода содержит только score>0. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "NEEDS_SELECTION",
+                        "READY",
+                        "EXHAUSTED"
+                      ],
+                      "description": "No decisions / matching cards available / exhausted."
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "items",
+                    "nextCursor"
+                  ]
+                },
+                "example": {
+                  "state": "NEEDS_SELECTION",
+                  "items": [],
+                  "nextCursor": null
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "409": {
+            "description": "DECK_CHANGED: discard cursor and restart page one"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/recommendations/deck": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1recommendations~1deck"
+    "/api/{type}/recommendations/film": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getRecommendedFilm",
+        "description": "One pinned card per account, type and calendar day in the catalog time zone. Any successful decision for the pinned card completes the recommendation until the next day. The card and source remain pinned, including after undo. A deleted card is returned as null. With no candidate yet, returns null, EXHAUSTED and completedToday=false.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "film": {
+                      "type": "object",
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/Film"
+                        }
+                      ]
+                    },
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "PERSONALIZED",
+                        "DISCOVERY",
+                        "EXHAUSTED"
+                      ]
+                    },
+                    "completedToday": {
+                      "type": "boolean"
+                    },
+                    "nextRefreshAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Start of the next day in the catalog time zone, represented as an ISO 8601 instant."
+                    }
+                  },
+                  "required": [
+                    "film",
+                    "source",
+                    "completedToday",
+                    "nextRefreshAt"
+                  ]
+                },
+                "example": {
+                  "film": null,
+                  "source": "EXHAUSTED",
+                  "completedToday": false,
+                  "nextRefreshAt": "2026-12-02T21:00:00Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/recommendations/film": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1recommendations~1film"
+    "/api/{type}/decks/{key}": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "operationId": "getPeriodPage",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 30
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "HOLIDAY",
+                "MONTH"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Remaining cards in swipe order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or limit"
+          },
+          "403": {
+            "description": "PREMIUM_REQUIRED"
+          },
+          "404": {
+            "description": "Unknown pack"
+          },
+          "409": {
+            "description": "DECK_CHANGED. Discard saved cursor and reload."
+          }
+        },
+        "description": "DAY uses daily recommendations. HOLIDAY uses the earliest assigned holiday on or after today (periodStart is the holiday date). MONTH uses the current calendar month. Manual decks use editorial order and cover; stale cursors return 409."
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
-    "/api/v2/{type}/decks/{key}": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1decks~1{key}"
-    },
-    "/api/v2/{type}/cards/{id}": {
-      "$ref": "services/catalog-v2.json#/paths/~1api~1v2~1{type}~1cards~1{id}"
+    "/api/{type}/cards/{id}": {
+      "get": {
+        "operationId": "getTypedCard",
+        "tags": [
+          "Catalog"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Film"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Unknown or unavailable"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        }
+      ]
     },
     "/admin/packs/{id}/metadata": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · фильмы"
         ],
         "summary": "Дозаполнить по сохранённым внешним ID",
         "security": [
@@ -544,7 +2053,7 @@
     "/admin/series/packs/{id}/sync": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · сериалы"
         ],
         "summary": "Импортировать новые записи сериальной колоды",
         "security": [
@@ -589,7 +2098,7 @@
     "/admin/series/packs/{id}/metadata": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · сериалы"
         ],
         "summary": "Дозаполнить по сохранённым внешним ID",
         "security": [
@@ -634,7 +2143,7 @@
     "/admin/series/packs/{id}/publish": {
       "post": {
         "tags": [
-          "Admin"
+          "Редактор · сериалы"
         ],
         "summary": "Опубликовать сериальную колоду",
         "security": [
@@ -675,6 +2184,1007 @@
         },
         "description": "Опубликовать сериальную колоду"
       }
+    },
+    "/admin/packs": {
+      "get": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Список паков, включая черновики",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Создать черновик с карточками",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePack"
+              },
+              "example": {
+                "title": "Вечер фантастики",
+                "description": "Подборка редакции",
+                "premium": false,
+                "coverFile": "default.png",
+                "items": [
+                  {
+                    "title": "Начало",
+                    "year": 2010
+                  },
+                  {
+                    "title": "Интерстеллар",
+                    "year": 2014
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/packs/{id}": {
+      "get": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Посмотреть пак и порядок карточек",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Изменить поля или заменить состав",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditPack"
+              },
+              "example": {
+                "description": "Новое описание"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Удалить пак и его назначения. Карточки и пользовательские решения сохраняются",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/packs/cards": {
+      "get": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Найти до 50 локальных карточек по названию",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocalCard"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/packs/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Снять пак с публикации",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/packs/schedule": {
+      "get": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Посмотреть назначения подборок",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/packs/schedule/{kind}/{date}": {
+      "put": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Назначить пак на праздник или месяц",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "HOLIDAY"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "packId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "packId"
+                ]
+              },
+              "example": {
+                "packId": 1
+              }
+            }
+          }
+        },
+        "description": "Назначения достаточно для показа готового пака в календарной секции. Пак с любым назначением (включая будущее или прошедшее) исключён из общего списка. Пустой пак или пак с неполными карточками или изображениями скрыт. Premium сохраняется. После удаления последнего назначения опубликованный пак снова виден в редакционном списке, а черновик остаётся скрытым."
+      },
+      "delete": {
+        "tags": [
+          "Редактор · фильмы"
+        ],
+        "summary": "Убрать назначение",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "HOLIDAY"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/series/packs": {
+      "get": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Список паков, включая черновики",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PackSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Создать черновик с карточками",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePack"
+              },
+              "example": {
+                "title": "Детективные сериалы",
+                "description": "Подборка редакции",
+                "premium": false,
+                "coverFile": "default.png",
+                "items": [
+                  {
+                    "title": "Шерлок",
+                    "year": 2010
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/series/packs/{id}": {
+      "get": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Посмотреть пак и порядок карточек",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Изменить поля или заменить состав",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditorPack"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditPack"
+              },
+              "example": {
+                "description": "Новое описание"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Удалить пак и его назначения. Карточки и пользовательские решения сохраняются",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/series/packs/cards": {
+      "get": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Найти до 50 локальных карточек по названию",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LocalCard"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/series/packs/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Снять пак с публикации",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/series/packs/schedule": {
+      "get": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Посмотреть назначения подборок",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleEntry"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/series/packs/schedule/{kind}/{date}": {
+      "put": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Назначить пак на праздник или месяц",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "HOLIDAY"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "packId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "packId"
+                ]
+              },
+              "example": {
+                "packId": 1
+              }
+            }
+          }
+        },
+        "description": "Назначения достаточно для показа готового пака в календарной секции. Пак с любым назначением (включая будущее или прошедшее) исключён из общего списка. Пустой пак или пак с неполными карточками или изображениями скрыт. Premium сохраняется. После удаления последнего назначения опубликованный пак снова виден в редакционном списке, а черновик остаётся скрытым."
+      },
+      "delete": {
+        "tags": [
+          "Редактор · сериалы"
+        ],
+        "summary": "Убрать назначение",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MONTH",
+                "HOLIDAY"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные; подробности в message"
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/admin/pack-covers": {
+      "get": {
+        "summary": "Список имён доступных обложек",
+        "tags": [
+          "Обложки"
+        ],
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Имена для coverFile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Нужен X-Admin-Key"
+          }
+        }
+      }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "Редактор · фильмы",
+      "description": "Откройте Authorize и введите CATALOG_ADMIN_KEY в adminKey. Создайте черновик (POST), загрузите JPEG (поле cover), синхронизируйте новые карточки и опубликуйте пак. Для редактирования скопируйте id из списка. PATCH принимает только изменяемые поля; items заменяет весь состав."
+    },
+    {
+      "name": "Редактор · сериалы",
+      "description": "Откройте Authorize и введите CATALOG_ADMIN_KEY в adminKey. Создайте черновик (POST), загрузите JPEG (поле cover), синхронизируйте новые карточки и опубликуйте пак. Для редактирования скопируйте id из списка. PATCH принимает только изменяемые поля; items заменяет весь состав."
+    }
+  ]
 }
