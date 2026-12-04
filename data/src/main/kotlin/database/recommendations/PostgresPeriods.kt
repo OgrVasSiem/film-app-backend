@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal class PostgresPeriods(private val source: DataSource, private val type: String) : SystemStore {
-    private val daySize = (System.getenv("CATALOG_SIZE_DAY")?.toInt() ?: 5).also { require(it > 0) }
+    private fun deckSize(premium: Boolean) = if (premium) 25 else 5
 
     override suspend fun detail(viewer: Long, id: Long) = source.query(
         """SELECT f.* FROM films f WHERE id=? AND (EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND film_id=f.id)
@@ -27,7 +27,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
     ) { it.getString(1) }.single()
 
     private fun snapshot(db: Connection, w: PeriodWindow, premium: Boolean) {
-        val size = daySize
+        val size = deckSize(premium)
         val key = type+"|"+w.kind+"|"+premium
         db.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))").use { q ->
             q.setString(1,key); q.execute()
@@ -87,7 +87,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
         ), unique_cards AS (
             SELECT DISTINCT ON(coalesce(poiskkino_id,-id)) * FROM members ORDER BY coalesce(poiskkino_id,-id),position,id
         ), numbered AS (
-            SELECT id,row_number() OVER(ORDER BY position,id) pos FROM unique_cards
+            SELECT id,row_number() OVER(ORDER BY position,id) pos FROM unique_cards ORDER BY position,id LIMIT ?
         ), available AS (
             SELECT n.pos,f.* FROM numbered n JOIN films f USING(id) WHERE NOT film_is_decided(?,f)
             AND EXISTS(SELECT 1 FROM pack WHERE NOT premium OR ?)
@@ -98,7 +98,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
         )
         SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.* FROM summary s LEFT JOIN pack p ON true
         LEFT JOIN (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?) page ON true ORDER BY page.pos""",
-            w.kind.name,w.start,viewer,premium,after,limit) { r ->
+            w.kind.name,w.start,deckSize(premium),viewer,premium,after,limit) { r ->
             val summary=SystemPage(r.getLong("n"),emptyList(),r.getString("pack_title"),r.getString("cover_file"),
                 r.getDate("starts")?.toLocalDate(),r.getString("rev"),r.getBoolean("premium") && !premium)
             summary to r.getObject("id")?.let { SystemItem(r.getLong("pos"),film(r)) }

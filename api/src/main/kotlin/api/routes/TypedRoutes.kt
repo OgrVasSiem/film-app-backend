@@ -64,7 +64,7 @@ internal fun Route.typedRoutes(
                     state = rec.state,
                     availableCount = rec.available,
                     periodStart = null,
-                    nextRefreshAt = null,
+                    nextRefreshAt = rec.nextRefreshAt,
                 )
             )
             add(
@@ -99,7 +99,7 @@ internal fun Route.typedRoutes(
                     state = if (packs.isEmpty()) "EXHAUSTED" else "READY",
                     availableCount = packs.size.toLong(),
                     periodStart = null,
-                    nextRefreshAt = null,
+                    nextRefreshAt = rec.nextRefreshAt,
                 )
             )
         }
@@ -140,3 +140,4 @@ internal fun Route.typedRoutes(
         )
     }
 }
+

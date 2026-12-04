@@ -20,19 +20,23 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
 
     override suspend fun recommendations(accountId: Long, offset: Int, limit: Int): Recommendations {
         val rows = source.query(
-            """WITH pool AS MATERIALIZED (SELECT * FROM recommendation_pool(?)),
-               stats AS (SELECT count(*) FILTER(WHERE score>0) n,
-                 md5(coalesce(string_agg(film_id::text,',' ORDER BY score DESC,film_id)
-                     FILTER(WHERE score>0),'')) version FROM pool),
+            """WITH slot AS MATERIALIZED (SELECT * FROM public.personal_window(?)),
+               pool AS (SELECT f.id AS film_id, m.pos FROM slot w
+                   CROSS JOIN LATERAL unnest(w.members) WITH ORDINALITY m(id,pos)
+                   JOIN films f ON f.id=m.id WHERE NOT film_is_decided(?,f)
+                   AND EXISTS(SELECT 1 FROM pack_films pf JOIN visible_film_packs p ON p.id=pf.pack_id
+                              WHERE pf.film_id=f.id AND (NOT p.premium OR w.paid))),
+               stats AS (SELECT count(*) n, coalesce(string_agg(film_id::text,',' ORDER BY pos),'') ids FROM pool),
                profile AS (SELECT count(*) votes FROM film_library WHERE account_id=?),
-               page AS (SELECT * FROM pool WHERE score>0 ORDER BY score DESC,film_id LIMIT ? OFFSET ?)
-               SELECT CASE WHEN votes=0 THEN 'NEEDS_SELECTION'
-                 WHEN n=0 THEN 'EXHAUSTED' ELSE 'READY' END state,n,version,f.*
-               FROM stats CROSS JOIN profile LEFT JOIN page ON true LEFT JOIN films f ON f.id=page.film_id
-               ORDER BY page.score DESC,page.film_id""",
-            accountId,accountId,limit,offset
+               page AS (SELECT * FROM pool ORDER BY pos LIMIT ? OFFSET ?)
+               SELECT CASE WHEN votes=0 THEN 'NEEDS_SELECTION' WHEN n=0 THEN 'EXHAUSTED' ELSE 'READY' END state,
+                      n, md5(w.starts::text || w.paid::text || ids) version,
+                      w.refresh_at, f.*
+               FROM slot w CROSS JOIN stats CROSS JOIN profile LEFT JOIN page ON true
+               LEFT JOIN films f ON f.id=page.film_id ORDER BY page.pos""",
+            accountId,accountId,accountId,limit,offset
         ) { r ->
-            val summary = Recommendations(r.getString("state"), r.getLong("n"), r.getString("version"), emptyList())
+            val summary = Recommendations(r.getString("state"), r.getLong("n"), r.getString("version"), emptyList(), r.getTimestamp("refresh_at")?.toInstant()?.toString())
             summary to r.getObject("id")?.let { film(r) }
         }
         return rows.first().first.copy(films = rows.mapNotNull { it.second })

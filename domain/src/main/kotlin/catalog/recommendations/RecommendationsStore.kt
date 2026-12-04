@@ -2,7 +2,7 @@ package catalog.recommendations
 
 import catalog.film.CatalogCard
 
-data class Recommendations(val state: String, val available: Long, val version: String, val films: List<CatalogCard>)
+data class Recommendations(val state: String, val available: Long, val version: String, val films: List<CatalogCard>, val nextRefreshAt: String? = null)
 data class DailyPick(val film: CatalogCard?, val source: String, val completedToday: Boolean, val nextRefreshAt: String)
 
 interface RecommendationsStore {
