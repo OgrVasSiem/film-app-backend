@@ -63,7 +63,7 @@ class AppConfig(
                 rustore = RuStoreConfig(
                     keyId = System.getenv("RUSTORE_KEY_ID")?.trim()?.takeIf { it.isNotEmpty() },
                     privateKey = System.getenv("RUSTORE_SERVICE_KEY")?.trim()?.takeIf { it.isNotEmpty() },
-                    packageName = System.getenv("RUSTORE_PACKAGE_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "com.example.film_app_mobile",
+                    packageName = System.getenv("RUSTORE_PACKAGE_NAME")?.trim()?.takeIf { it.isNotEmpty() } ?: "com.kinozavr.app",
                     products = mapOf(
                         "RUSTORE_PRODUCT_MONTH" to Period.ofMonths(1),
                         "RUSTORE_PRODUCT_QUARTER" to Period.ofMonths(3),

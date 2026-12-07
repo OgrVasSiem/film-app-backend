@@ -38,7 +38,7 @@ class PremiumSubscriptionTest {
     private val invoices = ConcurrentHashMap<String, InvoiceStub>()
     private val subscriptions = ConcurrentHashMap<String, SubStub>()
     private val products = mapOf("month" to Period.ofMonths(1), "quarter" to Period.ofMonths(3), "year" to Period.ofYears(1))
-    private val packageName = "com.example.film_app_mobile"
+    private val packageName = "com.kinozavr.app"
 
     private data class InvoiceStub(val purchaseId: String, val status: String, val itemCode: String)
     private data class SubStub(val expiryMillis: Long, val autoRenewing: Boolean = true, val cancelReason: Int? = null)
