@@ -1,6 +1,7 @@
 package api.auth
 
 import api.dto.ErrorResponse
+import api.plugins.SlidingWindowLimiter
 import api.profile.AccountResponse
 import api.profile.response
 import catalog.auth.AuthStore
@@ -8,12 +9,14 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.*
 import java.util.Locale
 import kotlinx.serialization.Serializable
 
 internal fun Route.authRoutes(store: AuthStore) {
+    val loginFailures = SlidingWindowLimiter(limit = 10, windowMillis = 10 * 60_000)
     post("/auth/start") {
         val session = store.start()
         call.respond(HttpStatusCode.Created, SessionResponse(session.token,session.account.response()))
@@ -21,7 +24,13 @@ internal fun Route.authRoutes(store: AuthStore) {
     post("/auth/login") {
         val (login, password) = call.credentials()
         val account = store.signIn(login, password)
-            ?: return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("INVALID_CREDENTIALS", "Invalid login or password"))
+        if (account == null) {
+            if (!loginFailures.allow(login)) {
+                call.response.header("Retry-After", "600")
+                return@post call.respond(HttpStatusCode.TooManyRequests, ErrorResponse("RATE_LIMITED", "Too many attempts, try again later"))
+            }
+            return@post call.respond(HttpStatusCode.Unauthorized, ErrorResponse("INVALID_CREDENTIALS", "Invalid login or password"))
+        }
         call.respond(SessionResponse(store.createSession(account.id), account.response()))
     }
     post("/auth/logout") {

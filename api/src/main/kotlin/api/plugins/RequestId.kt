@@ -11,6 +11,10 @@ fun Application.configureRequestId() {
             UUID.randomUUID().toString()
         }
 
+        verify { id ->
+            id.length in 1..64 && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+        }
+
         replyToHeader("X-Request-Id")
     }
 }

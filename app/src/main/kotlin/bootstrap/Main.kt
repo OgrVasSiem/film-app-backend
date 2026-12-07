@@ -1,9 +1,12 @@
 package bootstrap
 
+import api.plugins.configureAuthRateLimit
 import api.plugins.configureErrorHandling
+import api.plugins.configurePublicOrigin
 import api.plugins.configureRequestLogging
 import api.plugins.configureSerialization
 import api.routes.configureRouting
+import catalog.recommendations.PeriodWindow
 import config.AppConfig
 import database.Database
 import io.ktor.server.application.ApplicationStarted
@@ -15,9 +18,17 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.sql.SQLException
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import org.slf4j.LoggerFactory
 import api.plugins.configureRequestId
 
@@ -25,7 +36,9 @@ private val logger = LoggerFactory.getLogger("Application")
 
 fun main() {
     val config = AppConfig.fromEnvironment()
-    val database = Database(config.database)
+    PeriodWindow.zone = config.catalogZone
+    val database = Database(config.database, config.poiskkinoKey, config.poiskkinoRegion, config.rustore)
+    val maintenance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     try {
         database.checkConnection()
@@ -38,7 +51,9 @@ fun main() {
         ) {
             configureRequestLogging()
             configureSerialization()
-            configureRouting(database.filmStore, database.seriesStore, database.packAdmin, database.seriesAdmin, System.getenv("CATALOG_ADMIN_KEY").orEmpty())
+            configurePublicOrigin(config.publicBaseUrl)
+            configureAuthRateLimit()
+            configureRouting(database.filmStore, database.seriesStore, database.packAdmin, database.seriesAdmin, config.adminKey, database.premiumStore)
             routing {
                 get("/health/ready") {
                     val ready = withContext(Dispatchers.IO) {
@@ -64,7 +79,29 @@ fun main() {
             )
         }
 
+        maintenance.launch {
+            while (isActive) {
+                delay(1.hours)
+                try {
+                    database.filmStore.purgeExpiredSessions()
+                } catch (error: SQLException) {
+                    logger.warn("Session purge failed", error)
+                }
+            }
+        }
+        maintenance.launch {
+            while (isActive) {
+                delay(1.minutes)
+                try {
+                    database.premiumStore.expireOverdue()
+                } catch (error: SQLException) {
+                    logger.warn("Subscription expiry sweep failed", error)
+                }
+            }
+        }
+
         server.monitor.subscribe(ApplicationStopped) {
+            maintenance.cancel()
             database.close()
             logger.info("Server stopped. Database pool closed.")
         }
@@ -78,6 +115,7 @@ fun main() {
 
         server.start(wait = true)
     } catch (error: Throwable) {
+        maintenance.cancel()
         database.close()
         throw error
     }

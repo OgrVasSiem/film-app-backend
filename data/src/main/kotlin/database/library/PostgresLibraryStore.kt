@@ -28,17 +28,25 @@ internal class PostgresLibraryStore(private val source: DataSource) : LibrarySto
         }
     }
 
-    override suspend fun libraryPage(accountId: Long,status: FilmStatus, cursor: LibraryCursor?,fetch: Int): List<LibraryEntry> {
-        val after = if (cursor == null) "" else "AND (l.updated_at < ? OR (l.updated_at = ? AND f.id > ?))"
+    override suspend fun libraryPage(accountId: Long,status: FilmStatus, cursor: LibraryCursor?,fetch: Int,genre: String?,sort: LibrarySort): List<LibraryEntry> {
+        val byYear = sort in setOf(LibrarySort.YEAR_ASC, LibrarySort.YEAR_DESC)
+        val asc = sort in setOf(LibrarySort.ADDED_ASC, LibrarySort.YEAR_ASC)
+        val missingYear = if (asc) 10000 else 0
+        val field = if (byYear) "coalesce(f.release_year,$missingYear)" else "l.updated_at"
+        val direction = if (asc) "ASC" else "DESC"
+        val cmp = if (asc) ">" else "<"
+        val after = if (cursor == null) "" else "AND ($field $cmp ? OR ($field = ? AND f.id > ?))"
+        val filter = if (genre == null) "" else "AND EXISTS (SELECT 1 FROM unnest(f.genres) g WHERE lower(g)=lower(?))"
         val args = mutableListOf<Any>(accountId,status.name)
+        if (genre != null) args.add(genre)
         if (cursor != null) {
-            val instant = java.time.OffsetDateTime.ofInstant(cursor.time,java.time.ZoneOffset.UTC)
+            val instant: Any = if (byYear) cursor.year ?: missingYear else java.time.OffsetDateTime.ofInstant(cursor.time,java.time.ZoneOffset.UTC)
             args.addAll(listOf(instant,instant,cursor.id))
         }
         args.add(fetch)
         return source.query(
             """SELECT f.*,l.updated_at FROM film_library l JOIN films f ON f.id=l.film_id
-               WHERE account_id=? AND status=? $after ORDER BY updated_at DESC,f.id LIMIT ?""",
+               WHERE account_id=? AND status=? $filter $after ORDER BY $field $direction,f.id LIMIT ?""",
             *args.toTypedArray()
         ) { LibraryEntry(film(it),it.getTimestamp("updated_at").toInstant()) }
     }

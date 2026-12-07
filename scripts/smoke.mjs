@@ -71,10 +71,12 @@ try {
             assert.equal(completed.sections.find(section => section.key === "SINGLE").availableCount, 0);
         }
 
-        const password = randomUUID();
+        const password = "Test9" + randomUUID().slice(0, 12);
+        const loginName = "smoke_" + randomUUID().slice(0, 12);
+        await request("/api/me/login", { token, method: "PUT", body: { login: loginName } });
         await request("/api/me/password", { token, method: "PUT", body: { password } });
         const login = await request("/api/auth/login", {
-            method: "POST", body: { login: account.login, password }
+            method: "POST", body: { login: loginName, password }
         });
         const secondSession = (await login.json()).token;
         assert.notEqual(secondSession, token);

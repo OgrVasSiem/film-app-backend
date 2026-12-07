@@ -22,12 +22,12 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
         "allosaurus", "ankylosaurus", "brachiosaurus", "tyrannosaurus")
 
     override suspend fun start(): catalog.auth.NewSession {
-        val token = encoder.encodeToString(ByteArray(32).also(random::nextBytes))
-        while (true) {
+        repeat(5) {
+            val token = encoder.encodeToString(ByteArray(32).also(random::nextBytes))
             val account = source.query(
                 """WITH created AS (
                      INSERT INTO accounts(login) VALUES (? || '_' || nextval('dinosaur_login_number'))
-                     ON CONFLICT(login) DO NOTHING RETURNING *,account_streak(id) AS streak_days
+                     ON CONFLICT(login) DO NOTHING RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days
                    ), issued AS (
                      INSERT INTO sessions(token_hash,account_id,expires_at)
                      SELECT ?,id,'infinity'::timestamptz FROM created
@@ -36,10 +36,11 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
             ).singleOrNull()
             if (account != null) return catalog.auth.NewSession(token,account)
         }
+        error("Could not allocate an anonymous login")
     }
 
     override suspend fun protect(id: Long,password: String) = source.query(
-        "UPDATE accounts SET password_hash=? WHERE id=? AND password_hash IS NULL RETURNING *,account_streak(id) AS streak_days",
+        "UPDATE accounts SET password_hash=? WHERE id=? AND password_hash IS NULL AND login_chosen RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days",
         storedHash(password),id,map=::account
     ).singleOrNull()
 
@@ -48,7 +49,7 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     ) { it.getBoolean(1) }.single()
 
     override suspend fun rename(id: Long,login: String): Account? = try {
-        source.query("UPDATE accounts SET login=? WHERE id=? RETURNING *,account_streak(id) AS streak_days",login,id,map=::account).singleOrNull()
+        source.query("UPDATE accounts SET login_chosen=true, login=? WHERE id=? RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days",login,id,map=::account).singleOrNull()
     } catch (error: java.sql.SQLException) {
         if (error.sqlState != "23505") throw error
         null
@@ -65,14 +66,35 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     }
 
     override suspend fun signIn(login: String, password: String): Account? {
-        val entry = source.query("SELECT *,account_streak(id) AS streak_days FROM accounts WHERE login = ?", login) {
+        val entry = source.query("SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days FROM accounts WHERE login = ?", login) {
             account(it) to it.getString("password_hash")
         }.singleOrNull()
-        val stored = entry?.second?.split('.')
-        val salt = stored?.let { decoder.decode(it[0]) } ?: ByteArray(16)
-        val expected = stored?.let { decoder.decode(it[1]) } ?: ByteArray(32)
+        return if (matches(password,entry?.second)) entry?.first else null
+    }
+
+    override suspend fun changePassword(id: Long,current: String,replacement: String,keepToken: String?): Boolean {
+        val hash = source.query("SELECT password_hash FROM accounts WHERE id=?",id) { it.getString(1) }.singleOrNull()
+        if (!matches(current,hash)) return false
+        val updated = source.query("UPDATE accounts SET password_hash=? WHERE id=? AND password_hash=? RETURNING id",
+            storedHash(replacement),id,hash!!) { it.getLong(1) }.isNotEmpty()
+        if (updated) {
+            if (keepToken == null) {
+                source.query("DELETE FROM sessions WHERE account_id=? RETURNING account_id",id) { it.getLong(1) }
+            } else {
+                source.query("DELETE FROM sessions WHERE account_id=? AND token_hash<>? RETURNING account_id",
+                    id,tokenHash(keepToken)) { it.getLong(1) }
+            }
+        }
+        return updated
+    }
+
+    private suspend fun matches(password: String, hash: String?): Boolean {
+        val stored = hash?.split('.')?.takeIf { it.size == 2 }
+            ?.let { parts -> runCatching { decoder.decode(parts[0]) to decoder.decode(parts[1]) }.getOrNull() }
+        val salt = stored?.first ?: ByteArray(16)
+        val expected = stored?.second ?: ByteArray(32)
         val actual = withContext(Dispatchers.Default) { passwordHash(password, salt) }
-        return if (MessageDigest.isEqual(expected, actual) && stored != null) entry.first else null
+        return stored != null && MessageDigest.isEqual(expected, actual)
     }
 
     override suspend fun createSession(accountId: Long): String {
@@ -87,17 +109,28 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     }
 
     override suspend fun accountFor(token: String): Account? = source.query(
-        """SELECT a.*,account_streak(a.id) AS streak_days FROM sessions s JOIN accounts a ON a.id = s.account_id
+        """SELECT a.*,account_streak(a.id) AS streak_days,account_active_week(a.id) AS active_days FROM sessions s JOIN accounts a ON a.id = s.account_id
            WHERE s.token_hash = ? AND s.expires_at > now()""",
         tokenHash(token), map = ::account
+    ).singleOrNull()
+
+    override suspend fun accountById(id: Long): Account? = source.query(
+        "SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days FROM accounts WHERE id=?",
+        id, map = ::account
     ).singleOrNull()
 
     override suspend fun endSession(token: String) {
         source.query("DELETE FROM sessions WHERE token_hash = ? RETURNING account_id", tokenHash(token)) { it.getLong(1) }
     }
 
+    override suspend fun purgeExpiredSessions() {
+        source.query("DELETE FROM sessions WHERE expires_at <= now() RETURNING account_id") { it.getLong(1) }
+    }
+
+    @Suppress("UNCHECKED_CAST")
     private fun account(row: ResultSet) =
-        Account(row.getLong("id"), row.getString("login"), row.getBoolean("premium"), row.getString("password_hash") != null, row.getInt("streak_days"))
+        Account(row.getLong("id"), row.getString("login"), row.getBoolean("premium"), row.getString("password_hash") != null, row.getInt("streak_days"), !row.getBoolean("login_chosen"),
+            (row.getArray("active_days").array as Array<String>).toList())
 
     private fun tokenHash(token: String): String =
         encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))

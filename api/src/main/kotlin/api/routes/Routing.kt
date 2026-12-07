@@ -5,9 +5,9 @@ import catalog.FilmStore
 import io.ktor.server.application.Application
 import io.ktor.server.routing.*
 
-fun Application.configureRouting(filmStore: FilmStore, seriesStore: FilmStore, admin: catalog.packs.PackAdmin, seriesAdmin: catalog.packs.PackAdmin, adminKey: String) {
+fun Application.configureRouting(filmStore: FilmStore, seriesStore: FilmStore, admin: catalog.packs.PackAdmin, seriesAdmin: catalog.packs.PackAdmin, adminKey: String, premium: catalog.premium.PremiumStore) {
     routing {
-        filmRoutes(filmStore)
+        filmRoutes(filmStore, premium)
         typedRoutes("films",filmStore)
         typedRoutes("series",seriesStore)
         packAdminRoutes(seriesAdmin,adminKey,"/admin/series/packs")

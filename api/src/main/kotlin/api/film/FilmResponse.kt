@@ -1,5 +1,6 @@
 package api.film
 
+import api.plugins.PublicOriginKey
 import catalog.film.CatalogCard
 import io.ktor.server.application.ApplicationCall
 import kotlinx.serialization.Serializable
@@ -27,8 +28,6 @@ import kotlinx.serialization.Serializable
 
 internal fun CatalogCard.response(call: ApplicationCall) = with(fields) { FilmResponse(
     id, title, description, posterUrl?.takeIf { it.startsWith("/api/posters/") }?.let { path ->
-        val origin = System.getenv("PUBLIC_BASE_URL")?.trimEnd('/')?.takeIf { it.isNotEmpty() }
-            ?: (call.request.local.scheme + "://" + call.request.headers["Host"])
-        origin + path
+        call.attributes[PublicOriginKey] + path
     }, year, director, actors, durationMinutes, genres, rating?.let { RatingResponse(it.value,"KINOPOISK",it.votes) }, premiereDate, contentType
 ) }

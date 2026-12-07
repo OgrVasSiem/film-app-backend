@@ -23,8 +23,8 @@ private fun JsonObject.objects(name: String) =
 private fun normalize(value: String) = value.trim().lowercase(Locale.ROOT).replace('ё','е')
     .replace(Regex("\\s+"), " ")
 
-internal class PoiskKino(private val key: String, private val series: Boolean) {
-    private val apiHost = when (System.getenv("POISKKINO_REGION")) {
+internal class PoiskKino(private val key: String, private val series: Boolean, region: String? = null) {
+    private val apiHost = when (region) {
         "EU" -> "eu-api.poiskkino.dev"
         else -> "api.poiskkino.dev"
     }

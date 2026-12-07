@@ -66,10 +66,7 @@ internal suspend fun ApplicationCall.respondCatalog(
         sections = sections
     )
 
-    val manifest = buildString {
-        appendLine("catalog-v3:$accountId:$type:$version")
-        appendLine(Json.encodeToString(catalog))
-    }
+    val manifest = "catalog-v3:$accountId:$type:$version\n" + Json.encodeToString(catalog) + "\n"
 
     val tag = "\"${digest(manifest.toByteArray())}\""
 

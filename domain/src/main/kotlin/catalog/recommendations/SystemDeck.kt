@@ -8,7 +8,8 @@ enum class PeriodKind { DAY, HOLIDAY, MONTH }
 
 data class PeriodWindow(val kind: PeriodKind, val start: LocalDate, val next: LocalDate) {
     companion object {
-        val zone: ZoneId = ZoneId.of(System.getenv("CATALOG_TIME_ZONE") ?: "Europe/Moscow")
+        // Set once at bootstrap from CATALOG_TIME_ZONE before any store is created.
+        var zone: ZoneId = ZoneId.of("Europe/Moscow")
         fun current(kind: PeriodKind, date: LocalDate = LocalDate.now(zone)): PeriodWindow {
             val start = when (kind) {
                 PeriodKind.DAY -> date

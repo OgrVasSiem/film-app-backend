@@ -10,6 +10,10 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql:42.7.14")
 
     testImplementation(kotlin("test"))
+    testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
+    testRuntimeOnly("org.slf4j:slf4j-simple:2.0.19")
+    testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     implementation("org.slf4j:slf4j-api:2.0.19")
 

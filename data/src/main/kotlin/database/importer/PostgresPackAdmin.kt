@@ -5,6 +5,7 @@ import catalog.packs.PackAdmin
 import catalog.packs.PackResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.sql.Connection
@@ -23,10 +24,11 @@ private const val IMPORT_LOCK = 8925601421L
 internal class PostgresPackAdmin(
     private val source: DataSource,
     key: String,
-    series: Boolean = false
+    series: Boolean = false,
+    region: String? = null
 ) : PackAdmin, catalog.packs.PackEditor by PostgresPackEditor(source) {
     private val posters = PosterArchive()
-    private val provider = PoiskKino(key, series)
+    private val provider = PoiskKino(key, series, region)
     private val log = LoggerFactory.getLogger("CatalogImport")
 
     override suspend fun sync(packId: Long) = process(packId, false)
@@ -68,6 +70,8 @@ internal class PostgresPackAdmin(
                         if (e.reason == "TYPE_MISMATCH") e.reason else {
                             state = e.reason; "PENDING"
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         log.warn("Import paused pack={} film={} cause={}", packId, film.id, e.javaClass.simpleName)
                         state = "IMPORT_ERROR"
@@ -95,6 +99,8 @@ internal class PostgresPackAdmin(
                         db.prepareStatement("UPDATE films SET poster_url=? WHERE id=? AND poster_url=?").use { q ->
                             q.setString(1, local); q.setLong(2, id); q.setString(3, url); q.executeUpdate()
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         events += ImportEvent(id, title, "POSTER_PENDING")
                         if (state == "DONE") state = "POSTER_PENDING"
@@ -148,13 +154,16 @@ internal class PostgresPackAdmin(
         val details = matches.singleOrNull()?.let { provider.details(db, it) }
         val guard = """ WHERE id=? AND title=? AND release_year=? AND poiskkino_id IS NULL
             AND EXISTS(SELECT 1 FROM pack_films WHERE film_id=films.id AND pack_id=?)"""
-        val sql = if (details == null) "DELETE FROM films" else
+        // Unmatched films are only deleted when no other pack or user library references them.
+        val deleteGuard = guard + """ AND NOT EXISTS(SELECT 1 FROM pack_films WHERE film_id=films.id AND pack_id<>?)
+            AND NOT EXISTS(SELECT 1 FROM film_library WHERE film_id=films.id)"""
+        val sql = if (details == null) "DELETE FROM films" + deleteGuard else
             """UPDATE films SET poiskkino_id=?, poster_url=coalesce(?,poster_url),
                description=coalesce(?,description), duration_minutes=coalesce(?,duration_minutes),
                director=coalesce(?,director),rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
                premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),metadata_checked_at=now(),
-               actors=coalesce(?::text[],actors), genres=coalesce(?::text[],genres)"""
-        return db.prepareStatement(sql + guard).use { q ->
+               actors=coalesce(?::text[],actors), genres=coalesce(?::text[],genres)""" + guard
+        return db.prepareStatement(sql).use { q ->
             var i = 1
             if (details != null) {
                 q.setLong(i++, details.id)
@@ -175,12 +184,15 @@ internal class PostgresPackAdmin(
             q.setLong(i++, film.id)
             q.setString(i++, film.title)
             q.setInt(i++, year)
-            q.setLong(i, packId)
+            q.setLong(i++, packId)
+            if (details == null) q.setLong(i, packId)
+            val affected = q.executeUpdate()
             when {
-                q.executeUpdate() == 0 -> "CHANGED_DURING_SYNC"
-                details != null -> "IMPORTED"
-                matches.isEmpty() -> "DELETED_NO_MATCH"
-                else -> "DELETED_AMBIGUOUS"
+                affected > 0 && details != null -> "IMPORTED"
+                affected > 0 && matches.isEmpty() -> "DELETED_NO_MATCH"
+                affected > 0 -> "DELETED_AMBIGUOUS"
+                details != null -> "CHANGED_DURING_SYNC"
+                else -> if (db.flag("SELECT EXISTS(SELECT 1 FROM films WHERE id=?)", film.id)) "KEPT_SHARED" else "CHANGED_DURING_SYNC"
             }
         }
     }

@@ -347,6 +347,17 @@
                         "streakDays": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "loginChangeRequired": {
+                          "type": "boolean"
+                        },
+                        "activeDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
                         }
                       },
                       "required": [
@@ -355,7 +366,9 @@
                         "premium",
                         "adsEnabled",
                         "passwordProtected",
-                        "streakDays"
+                        "streakDays",
+                        "loginChangeRequired",
+                        "activeDays"
                       ]
                     }
                   },
@@ -450,6 +463,17 @@
                     "streakDays": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "loginChangeRequired": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
                     }
                   },
                   "required": [
@@ -458,7 +482,9 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays"
+                    "streakDays",
+                    "loginChangeRequired",
+                    "activeDays"
                   ]
                 }
               }
@@ -866,6 +892,17 @@
                         "streakDays": {
                           "type": "integer",
                           "minimum": 0
+                        },
+                        "loginChangeRequired": {
+                          "type": "boolean"
+                        },
+                        "activeDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
                         }
                       },
                       "required": [
@@ -874,7 +911,9 @@
                         "premium",
                         "adsEnabled",
                         "passwordProtected",
-                        "streakDays"
+                        "streakDays",
+                        "loginChangeRequired",
+                        "activeDays"
                       ]
                     }
                   },
@@ -927,6 +966,17 @@
                     "streakDays": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "loginChangeRequired": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
                     }
                   },
                   "required": [
@@ -935,7 +985,9 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays"
+                    "streakDays",
+                    "loginChangeRequired",
+                    "activeDays"
                   ]
                 }
               }
@@ -948,7 +1000,7 @@
             "description": "Valid bearer token required"
           },
           "409": {
-            "description": "ALREADY_PROTECTED"
+            "description": "LOGIN_CHANGE_REQUIRED or ALREADY_PROTECTED"
           }
         },
         "requestBody": {
@@ -961,8 +1013,9 @@
                   "password": {
                     "type": "string",
                     "minLength": 8,
-                    "maxLength": 128,
-                    "format": "password"
+                    "maxLength": 24,
+                    "format": "password",
+                    "description": "8–24 UTF-16 code units, ASCII letter and digit, no Cyrillic"
                   }
                 },
                 "required": [
@@ -1007,6 +1060,17 @@
                     "streakDays": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "loginChangeRequired": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
                     }
                   },
                   "required": [
@@ -1015,7 +1079,9 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays"
+                    "streakDays",
+                    "loginChangeRequired",
+                    "activeDays"
                   ]
                 }
               }
@@ -1044,6 +1110,227 @@
                 },
                 "required": [
                   "login"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/premium/validate": {
+      "post": {
+        "tags": [
+          "Premium"
+        ],
+        "operationId": "validatePurchase",
+        "summary": "Валидация покупки RuStore и выдача Premium",
+        "description": "Идемпотентно по purchaseId. Сервер проверяет платёж (invoiceId) и подписку (purchaseId) через RuStore Public API и выдаёт Premium до окончания оплаченного периода. Отмена продления сохраняет Premium до конца периода. Анонимный аккаунт без пароля получает 409 PASSWORD_REQUIRED.",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "premium": {
+                      "type": "boolean"
+                    },
+                    "adsEnabled": {
+                      "type": "boolean"
+                    },
+                    "passwordProtected": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "loginChangeRequired": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "premium",
+                    "adsEnabled",
+                    "passwordProtected",
+                    "streakDays",
+                    "loginChangeRequired",
+                    "activeDays"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_PURCHASE / PRODUCT_MISMATCH / SANDBOX_NOT_ALLOWED"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "403": {
+            "description": "PURCHASE_TAKEN — покупка принадлежит другому аккаунту"
+          },
+          "409": {
+            "description": "PASSWORD_REQUIRED — сначала установите пароль"
+          },
+          "503": {
+            "description": "KEY_MISSING / PROVIDER_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purchaseId": {
+                    "type": "string"
+                  },
+                  "productId": {
+                    "type": "string"
+                  },
+                  "invoiceId": {
+                    "type": "string"
+                  },
+                  "sandbox": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "purchaseId",
+                  "productId",
+                  "invoiceId",
+                  "sandbox"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/premium/sync": {
+      "post": {
+        "tags": [
+          "Premium"
+        ],
+        "operationId": "syncSubscription",
+        "summary": "Синхронизация подписки RuStore",
+        "description": "Перепроверяет статус подписки через RuStore Public API по purchaseId и продлевает или снимает Premium по фактическому статусу и дате окончания. Подписка должна быть ранее валидирована на этом аккаунте.",
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "login": {
+                      "type": "string"
+                    },
+                    "premium": {
+                      "type": "boolean"
+                    },
+                    "adsEnabled": {
+                      "type": "boolean"
+                    },
+                    "passwordProtected": {
+                      "type": "boolean"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "loginChangeRequired": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "login",
+                    "premium",
+                    "adsEnabled",
+                    "passwordProtected",
+                    "streakDays",
+                    "loginChangeRequired",
+                    "activeDays"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "PRODUCT_MISMATCH"
+          },
+          "401": {
+            "description": "Valid bearer token required"
+          },
+          "403": {
+            "description": "PURCHASE_TAKEN — покупка принадлежит другому аккаунту"
+          },
+          "404": {
+            "description": "PURCHASE_NOT_FOUND — сначала выполните validate"
+          },
+          "503": {
+            "description": "KEY_MISSING / PROVIDER_ERROR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "purchaseId": {
+                    "type": "string"
+                  },
+                  "productId": {
+                    "type": "string"
+                  },
+                  "expirationMillis": {
+                    "type": "integer",
+                    "format": "int64",
+                    "nullable": true
+                  },
+                  "sandbox": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "purchaseId",
+                  "productId",
+                  "sandbox"
                 ]
               }
             }
@@ -1633,6 +1920,27 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "genre",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ADDED_DESC",
+                "ADDED_ASC",
+                "YEAR_DESC",
+                "YEAR_ASC"
+              ],
+              "default": "ADDED_DESC"
+            }
           }
         ],
         "responses": {
@@ -3175,9 +3483,62 @@
           }
         }
       }
+    },
+    "/api/me/password/change": {
+      "put": {
+        "tags": [
+          "Profile"
+        ],
+        "operationId": "changePassword",
+        "responses": {
+          "204": {
+            "description": "Password changed"
+          },
+          "400": {
+            "description": "Invalid new password"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "INVALID_CURRENT_PASSWORD"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "format": "password"
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 24,
+                    "format": "password",
+                    "description": "8–24 UTF-16 code units, ASCII letter and digit, no Cyrillic"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "tags": [
+    {
+      "name": "Premium",
+      "description": "Подписки RuStore: валидация покупки и синхронизация статуса. Premium выводится из активной подписки; отмена продления сохраняет доступ до конца оплаченного периода."
+    },
     {
       "name": "Редактор · фильмы",
       "description": "Откройте Authorize и введите CATALOG_ADMIN_KEY в adminKey. Создайте черновик (POST), загрузите JPEG (поле cover), синхронизируйте новые карточки и опубликуйте пак. Для редактирования скопируйте id из списка. PATCH принимает только изменяемые поля; items заменяет весь состав."

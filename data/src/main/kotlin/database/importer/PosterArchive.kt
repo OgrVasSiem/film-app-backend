@@ -1,5 +1,6 @@
 package database.importer
 
+import java.net.InetAddress
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -8,6 +9,19 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.util.HexFormat
 import javax.imageio.ImageIO
+
+internal fun requirePublicHost(host: String) {
+    val addresses = InetAddress.getAllByName(host)
+    require(addresses.isNotEmpty()) { "Poster host does not resolve" }
+    for (address in addresses) {
+        val raw = address.address
+        val ipv6UniqueLocal = raw.size == 16 && (raw[0].toInt() and 0xfe) == 0xfc
+        require(
+            !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isLinkLocalAddress &&
+                !address.isSiteLocalAddress && !address.isMulticastAddress && !ipv6UniqueLocal
+        ) { "Poster host resolves to a non-public address" }
+    }
+}
 
 internal class PosterArchive {
     private val http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build()
@@ -21,7 +35,8 @@ internal class PosterArchive {
         }
         run {
             val uri = URI.create(url)
-            require(uri.scheme == "https" && uri.userInfo == null)
+            require(uri.scheme == "https" && uri.userInfo == null && uri.host != null)
+            requirePublicHost(uri.host)
             val request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(30)).GET().build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofInputStream())
             val image = response.body().use {
@@ -34,6 +49,9 @@ internal class PosterArchive {
                     val reader = readers.next()
                     try {
                         reader.input = input
+                        val width = reader.getWidth(0)
+                        val height = reader.getHeight(0)
+                        require(width.toLong() * height <= 16_000_000L) { "Poster dimensions too large" }
                         reader.read(0)
                     } finally {
                         reader.dispose()

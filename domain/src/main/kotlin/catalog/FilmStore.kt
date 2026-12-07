@@ -10,4 +10,4 @@ interface FilmStore : SystemStore, RecommendationsStore, AuthStore, PackStore, L
     suspend fun media(paths: List<String>): Map<String, MediaAsset>
 }
 
-data class MediaAsset(val mime: String,val bytes: ByteArray)
+class MediaAsset(val mime: String, val bytes: ByteArray)

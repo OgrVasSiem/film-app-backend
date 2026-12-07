@@ -8,7 +8,10 @@ import org.slf4j.LoggerFactory
 import java.io.Closeable
 
 class Database(
-    config: DatabaseConfig
+    config: DatabaseConfig,
+    poiskkinoKey: String,
+    poiskkinoRegion: String?,
+    rustore: RuStoreConfig
 ) : Closeable {
     private val logger = LoggerFactory.getLogger(Database::class.java)
 
@@ -39,9 +42,15 @@ class Database(
         poolName = "SeriesPool"
     })
     val seriesStore: catalog.FilmStore = PostgresFilmStore(seriesPool, "series")
-    val seriesAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(seriesPool, System.getenv("POISKKINO_API_KEY").orEmpty(), true)
+    val seriesAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(seriesPool, poiskkinoKey, true, poiskkinoRegion)
     val filmStore: catalog.FilmStore = PostgresFilmStore(pool)
-    val packAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(pool, System.getenv("POISKKINO_API_KEY").orEmpty())
+    val packAdmin: catalog.packs.PackAdmin = database.importer.PostgresPackAdmin(pool, poiskkinoKey, region = poiskkinoRegion)
+    val premiumStore: catalog.premium.PremiumStore = database.premium.PostgresPremiumStore(
+        source = pool,
+        rustore = if (rustore.enabled) database.premium.HttpRuStoreApi(rustore.baseUrl, rustore.keyId!!, rustore.privateKey!!, rustore.packageName) else null,
+        products = rustore.products,
+        devMode = rustore.devMode
+    )
 
     fun migrate() {
         DatabaseMigrator(pool).migrate()

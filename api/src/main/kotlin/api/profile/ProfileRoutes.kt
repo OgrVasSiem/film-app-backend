@@ -2,6 +2,7 @@ package api.profile
 
 import api.auth.requireAccount
 import api.auth.normalizedLogin
+import api.auth.token
 import api.dto.ErrorResponse
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.plugins.BadRequestException
@@ -15,11 +16,21 @@ import kotlinx.serialization.Serializable
 internal fun Route.profileRoutes(store: AuthStore) {
     put("/me/password") {
         val user = call.requireAccount(store) ?: return@put
+        if (user.passwordProtected) return@put call.respond(HttpStatusCode.Conflict,ErrorResponse("ALREADY_PROTECTED","Password already set"))
+        if (user.loginChangeRequired) return@put call.respond(HttpStatusCode.Conflict,ErrorResponse("LOGIN_CHANGE_REQUIRED","Choose a login first"))
         val password = call.receive<Password>().password
-        if (password.length !in 8..128) throw BadRequestException("Invalid password")
+        validatePassword(password)
         val profile = store.protect(user.id,password)
             ?: return@put call.respond(HttpStatusCode.Conflict,ErrorResponse("ALREADY_PROTECTED","Password already set"))
         call.respond(profile.response())
+    }
+    put("/me/password/change") {
+        val user = call.requireAccount(store) ?: return@put
+        val input = call.receive<PasswordChange>()
+        validatePassword(input.newPassword)
+        if (input.currentPassword.length !in 8..128 || !store.changePassword(user.id,input.currentPassword,input.newPassword,call.token()))
+            return@put call.respond(HttpStatusCode.Forbidden,ErrorResponse("INVALID_CURRENT_PASSWORD","Incorrect current password"))
+        call.respond(HttpStatusCode.NoContent)
     }
     get("/me/login-availability") {
         call.requireAccount(store) ?: return@get
@@ -44,11 +55,18 @@ internal fun Route.profileRoutes(store: AuthStore) {
     }
 }
 
+private fun validatePassword(value: String) {
+    if (value.length !in 8..24 || value.none { it in 'A'..'Z' || it in 'a'..'z' } ||
+        value.none { it in '0'..'9' } || value.codePoints().anyMatch { Character.UnicodeScript.of(it) == Character.UnicodeScript.CYRILLIC })
+        throw BadRequestException("Invalid password")
+}
+
+@Serializable private data class PasswordChange(val currentPassword: String,val newPassword: String)
 @Serializable private data class Password(val password: String)
 @Serializable private data class Login(val login: String)
 @Serializable private data class Availability(val login: String,val available: Boolean)
 @Serializable private data class Deletion(val confirmed: Boolean)
 
-@Serializable internal data class AccountResponse(val id: Long, val login: String, val premium: Boolean, val adsEnabled: Boolean,val passwordProtected: Boolean, val streakDays: Int)
+@Serializable internal data class AccountResponse(val id: Long, val login: String, val premium: Boolean, val adsEnabled: Boolean,val passwordProtected: Boolean, val streakDays: Int,val loginChangeRequired: Boolean, val activeDays: List<String>)
 
-internal fun Account.response() = AccountResponse(id, login, premium, !premium,passwordProtected,streakDays)
+internal fun Account.response() = AccountResponse(id, login, premium, !premium,passwordProtected,streakDays,loginChangeRequired,activeDays)
