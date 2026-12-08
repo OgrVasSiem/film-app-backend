@@ -44,11 +44,11 @@ internal class PoiskKino(private val key: String, private val series: Boolean, r
         if (key.isBlank()) throw ImportStopped("KEY_MISSING")
         val request = HttpRequest.newBuilder(URI.create("https://$apiHost/v1.5/$path"))
             .header("X-API-KEY", key).timeout(Duration.ofSeconds(20)).GET().build()
-        db.reserveRequest()
+        db.recordRequest()
         val response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
         when (val code = response.statusCode()) {
             200 -> return Json.parseToJsonElement(response.body()).jsonObject
-            403, 429 -> { db.pauseProvider(); throw ImportStopped("PROVIDER_PAUSED_$code") }
+            403, 429 -> throw ImportStopped("PROVIDER_PAUSED_$code")
             else -> throw ImportStopped("PROVIDER_HTTP_$code")
         }
     }

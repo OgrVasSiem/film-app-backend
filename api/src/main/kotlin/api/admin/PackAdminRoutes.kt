@@ -173,7 +173,6 @@ private suspend fun ApplicationCall.runAdmin(secret: String, action: suspend (Lo
         "DONE", "PUBLISHED" -> HttpStatusCode.OK
         "NOT_FOUND" -> HttpStatusCode.NotFound
         "BUSY", "INCOMPLETE", "EMPTY" -> HttpStatusCode.Conflict
-        "QUOTA_PAUSED" -> HttpStatusCode.TooManyRequests
         else -> HttpStatusCode.ServiceUnavailable
     }
     respond(status, Report(report.state, report.events.map { Event(it.filmId, it.title, it.result) }))

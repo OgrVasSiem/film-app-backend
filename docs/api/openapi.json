@@ -571,9 +571,6 @@
           "409": {
             "description": "Busy or not ready"
           },
-          "429": {
-            "description": "Local quota reached"
-          },
           "503": {
             "description": "Import paused; see state and events"
           }
@@ -739,9 +736,6 @@
           },
           "409": {
             "description": "Busy or not ready"
-          },
-          "429": {
-            "description": "Local quota reached"
           },
           "503": {
             "description": "Import paused; see state and events"
@@ -2348,9 +2342,6 @@
           "409": {
             "description": "Busy or not ready"
           },
-          "429": {
-            "description": "Local quota reached"
-          },
           "503": {
             "description": "Import paused; see state and events"
           }
@@ -2392,9 +2383,6 @@
           },
           "409": {
             "description": "Busy or not ready"
-          },
-          "429": {
-            "description": "Local quota reached"
           },
           "503": {
             "description": "Import paused; see state and events"
@@ -2438,9 +2426,6 @@
           "409": {
             "description": "Busy or not ready"
           },
-          "429": {
-            "description": "Local quota reached"
-          },
           "503": {
             "description": "Import paused; see state and events"
           }
@@ -2482,9 +2467,6 @@
           },
           "409": {
             "description": "Busy or not ready"
-          },
-          "429": {
-            "description": "Local quota reached"
           },
           "503": {
             "description": "Import paused; see state and events"
