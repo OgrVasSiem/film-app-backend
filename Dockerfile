@@ -18,6 +18,15 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 
+# public-api-m.rustore.ru serves a certificate issued by the Russian Trusted CA,
+# which is absent from the stock JDK truststore.
+COPY certs/russian_trusted_root_ca.pem /tmp/russian_trusted_root_ca.pem
+RUN keytool -importcert -noprompt -trustcacerts \
+    -alias russian-trusted-root-ca \
+    -cacerts \
+    -file /tmp/russian_trusted_root_ca.pem \
+    && rm /tmp/russian_trusted_root_ca.pem
+
 RUN groupadd --gid 10001 backend \
     && useradd --uid 10001 --gid backend --no-create-home backend
 
