@@ -17,8 +17,10 @@ internal class PostgresPremiumStore(
     override suspend fun validate(accountId: Long, purchaseId: String, productId: String, invoiceId: String, sandbox: Boolean): String {
         val period = products[productId] ?: return "PRODUCT_MISMATCH"
         if (!hasPassword(accountId)) return "PASSWORD_REQUIRED"
-        val owner = ownerOf(purchaseId)
-        if (owner != null && owner != accountId) return "PURCHASE_TAKEN"
+        val existing = find(purchaseId)
+        if (existing != null && existing.accountId != accountId) return "PURCHASE_TAKEN"
+
+        if (existing != null && existing.productId == productId && existing.sandbox == sandbox && existing.isPaid()) return "OK"
 
         val expiry: Long
         val status: String
@@ -44,8 +46,7 @@ internal class PostgresPremiumStore(
         } else {
             return if (sandbox) "SANDBOX_NOT_ALLOWED" else "KEY_MISSING"
         }
-        upsert(accountId, purchaseId, productId, status, expiry, sandbox)
-        return "OK"
+        return if (upsert(accountId, purchaseId, productId, status, expiry, sandbox)) "OK" else "PURCHASE_TAKEN"
     }
 
     override suspend fun sync(accountId: Long, purchaseId: String, productId: String, expirationMillis: Long?, sandbox: Boolean): String {
@@ -59,8 +60,8 @@ internal class PostgresPremiumStore(
             val subscription = try {
                 rustore.subscription(row.productId, purchaseId, row.sandbox)
             } catch (error: RuStoreException) {
-                return "PROVIDER_ERROR"
-            } ?: return "PURCHASE_NOT_FOUND"
+                return if (row.isPaid()) "OK" else "PROVIDER_ERROR"
+            } ?: return if (row.isPaid()) "OK" else "PURCHASE_NOT_FOUND"
             expiry = subscription.expiryMillis
             status = statusOf(subscription.cancelReason, expiry)
         } else if (devMode && row.sandbox) {
@@ -69,8 +70,7 @@ internal class PostgresPremiumStore(
         } else {
             return "KEY_MISSING"
         }
-        upsert(accountId, purchaseId, row.productId, status, expiry, row.sandbox)
-        return "OK"
+        return if (upsert(accountId, purchaseId, row.productId, status, expiry, row.sandbox)) "OK" else "PURCHASE_TAKEN"
     }
 
     override suspend fun expireOverdue(): Int = source.query(
@@ -87,11 +87,9 @@ internal class PostgresPremiumStore(
         "SELECT password_hash IS NOT NULL FROM accounts WHERE id=?", accountId
     ) { it.getBoolean(1) }.singleOrNull() ?: false
 
-    private suspend fun ownerOf(purchaseId: String): Long? = source.query(
-        "SELECT account_id FROM account_subscriptions WHERE purchase_id=?", purchaseId
-    ) { it.getLong(1) }.singleOrNull()
-
-    private data class Row(val accountId: Long, val productId: String, val status: String, val expiration: Long, val sandbox: Boolean)
+    private data class Row(val accountId: Long, val productId: String, val status: String, val expiration: Long, val sandbox: Boolean) {
+        fun isPaid() = status in setOf("ACTIVE","CANCELLED") && expiration > System.currentTimeMillis()
+    }
 
     private suspend fun find(purchaseId: String): Row? = source.query(
         "SELECT account_id, product_id, status, expiration_date, sandbox FROM account_subscriptions WHERE purchase_id=?", purchaseId
@@ -99,15 +97,16 @@ internal class PostgresPremiumStore(
         Row(it.getLong(1), it.getString(2), it.getString(3), it.getTimestamp(4).time, it.getBoolean(5))
     }.singleOrNull()
 
-    private suspend fun upsert(accountId: Long, purchaseId: String, productId: String, status: String, expiryMillis: Long, sandbox: Boolean) {
+    private suspend fun upsert(accountId: Long, purchaseId: String, productId: String, status: String, expiryMillis: Long, sandbox: Boolean): Boolean =
         source.query(
             """INSERT INTO account_subscriptions(purchase_id, account_id, product_id, status, expiration_date, sandbox, updated_at)
                VALUES (?,?,?,?,?,?,now())
                ON CONFLICT (purchase_id) DO UPDATE SET
                  product_id=excluded.product_id, status=excluded.status, expiration_date=excluded.expiration_date,
                  sandbox=excluded.sandbox, updated_at=now()
+               WHERE account_subscriptions.account_id=excluded.account_id AND account_subscriptions.product_id=excluded.product_id
+                 AND account_subscriptions.sandbox=excluded.sandbox
                RETURNING purchase_id""",
             purchaseId, accountId, productId, status, java.sql.Timestamp(expiryMillis), sandbox
-        ) { it.getString(1) }
-    }
+        ) { it.getString(1) }.isNotEmpty()
 }

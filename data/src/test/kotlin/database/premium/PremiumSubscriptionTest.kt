@@ -70,6 +70,30 @@ class PremiumSubscriptionTest {
     }
 
     @Test
+    fun providerOutageUsesConfirmedExpiry() = runBlocking {
+        val account = protectedAccount("cached_subscription")
+        val id = "cached-purchase"
+        val expiry = System.currentTimeMillis() + 3600000
+        invoices["cached-invoice"] = InvoiceStub(id, "CONFIRMED", "month")
+        subscriptions[id] = SubStub(expiry)
+        assertEquals("OK", store().validate(account.id,id,"month","cached-invoice",false))
+        val offline = object : RuStoreApi {
+            override suspend fun subscription(productId: String,purchaseId: String,sandbox: Boolean): RuSubscription? =
+                throw RuStoreException("unavailable")
+            override suspend fun invoice(invoiceId: String,sandbox: Boolean): RuInvoice? =
+                throw RuStoreException("unavailable")
+        }
+        val cache = PostgresPremiumStore(pool,offline,products,false)
+        repeat(2) { assertEquals("OK",cache.sync(account.id,id,"month",Long.MAX_VALUE,false)) }
+        assertEquals("OK",cache.validate(account.id,id,"month","cached-invoice",false))
+        assertEquals(expiry,subscriptionExpiry(id))
+        assertTrue(PostgresAuthStore(pool).accountById(account.id)!!.premium)
+        forceExpiry(id,Instant.now().minusSeconds(1).toEpochMilli())
+        assertEquals("PROVIDER_ERROR",cache.sync(account.id,id,"month",Long.MAX_VALUE,false))
+        assertTrue(!PostgresAuthStore(pool).accountById(account.id)!!.premium)
+    }
+
+    @Test
     fun validPurchaseGrantsPremiumUntilExpiry() = runBlocking {
         val account = protectedAccount("premium_valid")
         val expiry = Instant.now().plus(Period.ofDays(30)).toEpochMilli()

@@ -41,9 +41,9 @@ internal class HttpRuStoreApi(
     @Volatile private var tokenExpires: Instant = Instant.EPOCH
 
     override suspend fun subscription(productId: String, purchaseId: String, sandbox: Boolean): RuSubscription? =
-        withContext(Dispatchers.IO) {
+        providerCall {
             val prefix = if (sandbox) "/public/sandbox" else "/public"
-            val body = get("$prefix/v5/subscription/$packageName/$productId/$purchaseId") ?: return@withContext null
+            val body = get("$prefix/v5/subscription/$packageName/$productId/$purchaseId") ?: return@providerCall null
             RuSubscription(
                 expiryMillis = body.getValue("expiryTimeMillis").jsonPrimitive.content.toLong(),
                 autoRenewing = body["autoRenewing"]?.jsonPrimitive?.booleanOrNull ?: false,
@@ -52,9 +52,9 @@ internal class HttpRuStoreApi(
         }
 
     override suspend fun invoice(invoiceId: String, sandbox: Boolean): RuInvoice? =
-        withContext(Dispatchers.IO) {
+        providerCall {
             val prefix = if (sandbox) "/public/sandbox" else "/public"
-            val body = get("$prefix/v2/invoices/$invoiceId") ?: return@withContext null
+            val body = get("$prefix/v2/invoices/$invoiceId") ?: return@providerCall null
             RuInvoice(
                 purchaseId = body.getValue("purchaseId").jsonPrimitive.content,
                 status = body.getValue("invoiceStatus").jsonPrimitive.content,
@@ -62,12 +62,27 @@ internal class HttpRuStoreApi(
             )
         }
 
+    private suspend fun <T> providerCall(block: () -> T): T = withContext(Dispatchers.IO) {
+        try {
+            block()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            org.slf4j.LoggerFactory.getLogger("RuStore").warn("RuStore request failed: {}", e.javaClass.simpleName)
+            throw RuStoreException("Provider unavailable or invalid response")
+        }
+    }
+
     private fun get(path: String): JsonObject? {
         repeat(2) { attempt ->
             val request = HttpRequest.newBuilder(URI.create(baseUrl + path))
                 .header("Public-Token", currentToken())
                 .timeout(Duration.ofSeconds(20)).GET().build()
             val response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+            if (response.statusCode() == 429 || response.statusCode() >= 500) {
+                org.slf4j.LoggerFactory.getLogger("RuStore").warn("RuStore HTTP {}", response.statusCode())
+                throw RuStoreException("Provider unavailable")
+            }
             if (response.statusCode() == 404) return null
             val json = Json.parseToJsonElement(response.body()).jsonObject
             if (response.statusCode() == 200 && json["code"]?.jsonPrimitive?.content == "OK")
