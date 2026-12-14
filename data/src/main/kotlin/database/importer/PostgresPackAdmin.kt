@@ -5,6 +5,7 @@ import catalog.packs.PackAdmin
 import catalog.packs.PackResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.put
 import kotlin.coroutines.cancellation.CancellationException
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -120,11 +121,16 @@ internal class PostgresPackAdmin(
             val details = provider.details(db, external)
             db.prepareStatement(
                 """UPDATE films SET rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
-                premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),metadata_checked_at=now()
+                premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),
+                countries=coalesce(?::text[],countries),age_rating=coalesce(?,age_rating),watch_online=coalesce(?::jsonb,watch_online),
+                metadata_checked_at=now()
                 WHERE poiskkino_id=?"""
             ).use { q ->
                 q.setObject(1, details.rating); q.setObject(2, details.votes); q.setObject(3, details.premiere)
-                q.setString(4, details.status); q.setLong(5, external); q.executeUpdate()
+                q.setString(4, details.status)
+                q.setArray(5, db.textArrayOrNull(details.countries)); q.setString(6, details.ageRating)
+                q.setString(7, watchJson(details.watchOnline))
+                q.setLong(8, external); q.executeUpdate()
             }
             return "METADATA_CHECKED"
         }
@@ -134,6 +140,7 @@ internal class PostgresPackAdmin(
             """UPDATE films target SET poiskkino_id=cached.poiskkino_id, poster_url=cached.poster_url,
                description=cached.description, duration_minutes=cached.duration_minutes,
                rating_kp=cached.rating_kp,votes_kp=cached.votes_kp,premiere_world=cached.premiere_world,provider_status=cached.provider_status,metadata_checked_at=cached.metadata_checked_at,
+               countries=cached.countries,age_rating=cached.age_rating,watch_online=cached.watch_online,
                director=cached.director, actors=cached.actors, genres=cached.genres
                FROM (SELECT * FROM films WHERE lower(trim(title))=lower(trim(?)) AND release_year=?
                      AND poiskkino_id IS NOT NULL AND poster_url LIKE '/api/posters/%'
@@ -162,7 +169,8 @@ internal class PostgresPackAdmin(
                description=coalesce(?,description), duration_minutes=coalesce(?,duration_minutes),
                director=coalesce(?,director),rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
                premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),metadata_checked_at=now(),
-               actors=coalesce(?::text[],actors), genres=coalesce(?::text[],genres)""" + guard
+               actors=coalesce(?::text[],actors), genres=coalesce(?::text[],genres),
+               countries=coalesce(?::text[],countries), age_rating=coalesce(?,age_rating), watch_online=coalesce(?::jsonb,watch_online)""" + guard
         return db.prepareStatement(sql).use { q ->
             var i = 1
             if (details != null) {
@@ -175,11 +183,13 @@ internal class PostgresPackAdmin(
                     i++,
                     details.premiere
                 ); q.setString(i++, details.status)
-                for (list in listOf(details.actors, details.genres)) {
+                for (list in listOf(details.actors, details.genres, details.countries)) {
                     q.setArray(
                         i++,
                         list.takeIf { it.isNotEmpty() }?.let { db.createArrayOf("text", it.toTypedArray()) })
                 }
+                q.setString(i++, details.ageRating)
+                q.setString(i++, watchJson(details.watchOnline))
             }
             q.setLong(i++, film.id)
             q.setString(i++, film.title)
@@ -249,3 +259,17 @@ internal class PostgresPackAdmin(
         q.executeQuery().use { rows -> rows.next() && rows.getBoolean(1) }
     }
 }
+
+private fun Connection.textArrayOrNull(values: List<String>) =
+    values.takeIf { it.isNotEmpty() }?.let { createArrayOf("text", it.toTypedArray()) }
+
+private fun watchJson(list: List<catalog.film.WatchOnline>): String? =
+    list.takeIf { it.isNotEmpty() }?.let { options ->
+        kotlinx.serialization.json.JsonArray(options.map { o ->
+            kotlinx.serialization.json.buildJsonObject {
+                put("name", o.name as String?)
+                put("url", o.url)
+                put("logo", o.logoUrl)
+            }
+        }).toString()
+    }

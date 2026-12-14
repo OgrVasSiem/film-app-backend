@@ -12,9 +12,11 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
     private fun deckSize(premium: Boolean) = if (premium) 25 else 5
 
     override suspend fun detail(viewer: Long, id: Long) = source.query(
-        """SELECT f.* FROM films f WHERE id=? AND (EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND film_id=f.id)
+        """SELECT f.*,r.rating AS viewer_rating FROM films f
+           LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=?
+           WHERE f.id=? AND (EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND film_id=f.id)
            OR EXISTS(SELECT 1 FROM pack_films pf JOIN visible_film_packs p ON p.id=pf.pack_id JOIN accounts a ON a.id=?
-           WHERE pf.film_id=f.id AND (NOT p.premium OR a.premium)))""", id,viewer,viewer,map=::film).singleOrNull()
+           WHERE pf.film_id=f.id AND (NOT p.premium OR a.premium)))""", viewer,id,viewer,viewer,map=::film).singleOrNull()
 
     // Positive keys represent provider IDs, negative keys represent local-only records.
     private val candidates = """SELECT DISTINCT ON (coalesce(f.poiskkino_id,-f.id)) coalesce(f.poiskkino_id,-f.id) identity,f.*

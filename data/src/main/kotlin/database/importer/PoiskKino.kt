@@ -14,7 +14,9 @@ import java.util.Locale
 internal data class Details(
     val id: Long, val poster: String?, val description: String?, val minutes: Int?,
     val director: String?, val actors: List<String>, val genres: List<String>,
-    val rating: Double?, val votes: Long?, val premiere: java.time.LocalDate?, val status: String?, val providerTitle: String?, val releaseYear: Int?
+    val rating: Double?, val votes: Long?, val premiere: java.time.LocalDate?, val status: String?, val providerTitle: String?, val releaseYear: Int?,
+    val countries: List<String> = emptyList(), val ageRating: String? = null,
+    val watchOnline: List<catalog.film.WatchOnline> = emptyList()
 )
 
 private fun JsonObject.field(name: String) = this[name]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -102,6 +104,12 @@ internal class PoiskKino(private val key: String, private val series: Boolean, r
             (film["rating"] as? JsonObject)?.field("kp")?.toDoubleOrNull()?.takeIf { it > 0 && it <= 10 },
             (film["votes"] as? JsonObject)?.field("kp")?.toLongOrNull(),
             (film["premiere"] as? JsonObject)?.field("world")?.let { runCatching { java.time.LocalDate.parse(it.substringBefore('T')) }.getOrNull() }, film.field("status"),
-            film.field("name") ?: film.field("alternativeName"), film.field("year")?.toIntOrNull())
+            film.field("name") ?: film.field("alternativeName"), film.field("year")?.toIntOrNull(),
+            film.objects("countries").mapNotNull { it.field("name") }.distinct(),
+            film.field("ageRating") ?: (film["ratingAgeLimits"] as? JsonObject)?.field("value")
+                ?.let { if (it.endsWith("+")) it else "$it+" },
+            ((film["watchability"] as? JsonObject)?.get("online") as? JsonArray).orEmpty()
+                .map { it.jsonObject }
+                .mapNotNull { o -> o.field("name")?.let { catalog.film.WatchOnline(it, o.field("url"), o.field("logo")) } })
     }
 }

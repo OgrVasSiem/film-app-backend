@@ -18,6 +18,17 @@
       }
     },
     "schemas": {
+      "SectionKey": {
+        "type": "string",
+        "enum": [
+          "FOR_YOU",
+          "SINGLE",
+          "DAY",
+          "HOLIDAY",
+          "MONTH",
+          "EDITORIAL"
+        ]
+      },
       "Film": {
         "type": "object",
         "properties": {
@@ -100,6 +111,68 @@
               "films",
               "series"
             ]
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Production countries from the provider; empty when unknown."
+          },
+          "ageRating": {
+            "type": "string",
+            "nullable": true,
+            "description": "Age restriction, e.g. \"16+\"; null when unknown."
+          },
+          "watchOnline": {
+            "type": "array",
+            "nullable": true,
+            "description": "\"Where to watch online\" services; null when the provider has no data.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "logoUrl": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "userRating": {
+            "type": "object",
+            "nullable": true,
+            "description": "Средняя пользовательская оценка (1–5) и число оценок; null, пока оценок нет.",
+            "required": [
+              "value",
+              "votes"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "maximum": 5
+              },
+              "votes": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "viewerRating": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Оценка текущего пользователя; возвращается только в GET /api/{type}/cards/{id}."
           }
         },
         "required": [
@@ -114,7 +187,12 @@
           "genres",
           "rating",
           "premiereDate",
-          "contentType"
+          "contentType",
+          "countries",
+          "ageRating",
+          "watchOnline",
+          "userRating",
+          "viewerRating"
         ]
       },
       "EditorItem": {
@@ -531,6 +609,115 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/admin/sections/{type}": {
+      "get": {
+        "summary": "Текущий порядок секций витрины",
+        "description": "Возвращает ключи секций в настроенном порядке. Пустой список — порядок по умолчанию.",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Порядок секций",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "keys"
+                  ],
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SectionKey"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Неверный type"
+          },
+          "401": {
+            "description": "Нет или неверен X-Admin-Key"
+          }
+        }
+      },
+      "put": {
+        "summary": "Задать порядок секций витрины",
+        "description": "Ключи без дублей из набора FOR_YOU, SINGLE, DAY, HOLIDAY, MONTH, EDITORIAL; можно передать подмножество — остальные секции останутся в конце в порядке по умолчанию. Пустой список сбрасывает настройку.",
+        "security": [
+          {
+            "adminKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "keys"
+                ],
+                "properties": {
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SectionKey"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Порядок сохранён"
+          },
+          "400": {
+            "description": "Неверный type, неизвестный ключ или дубликат"
+          },
+          "401": {
+            "description": "Нет или неверен X-Admin-Key"
           }
         }
       }

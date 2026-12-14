@@ -19,5 +19,33 @@ class MetadataTest {
         assertNull(sparse.rating)
         assertNull(sparse.votes)
         assertNull(sparse.premiere)
+        assertTrue(sparse.countries.isEmpty())
+        assertNull(sparse.ageRating)
+        assertTrue(sparse.watchOnline.isEmpty())
+    }
+
+    @Test fun cardExtras() {
+        val movie=PoiskKino("",false)
+        val doc=Json.parseToJsonElement("""{"id":3,"type":"movie",
+            "countries":[{"name":"США"},{"name":"Канада"},{"name":"США"}],
+            "ageRating":"16+",
+            "watchability":{"online":[{"name":"Кинопоиск","logo":"https://logo.png","url":"https://watch"},{"name":"Без ссылки"}]}}""").jsonObject
+        val card=movie.parseDetails(3,doc)
+        assertEquals(listOf("США","Канада"),card.countries)
+        assertEquals("16+",card.ageRating)
+        assertEquals(2,card.watchOnline.size)
+        assertEquals("Кинопоиск",card.watchOnline[0].name)
+        assertEquals("https://watch",card.watchOnline[0].url)
+        assertEquals("https://logo.png",card.watchOnline[0].logoUrl)
+        assertNull(card.watchOnline[1].url)
+        assertNull(card.watchOnline[1].logoUrl)
+    }
+
+    @Test fun ageRatingFallsBackToRatingAgeLimits() {
+        val movie=PoiskKino("",false)
+        val card=movie.parseDetails(4,Json.parseToJsonElement("""{"id":4,"type":"movie","ratingAgeLimits":{"value":"12"}}""").jsonObject)
+        assertEquals("12+",card.ageRating)
+        val ready=movie.parseDetails(5,Json.parseToJsonElement("""{"id":5,"type":"movie","ratingAgeLimits":{"value":"18+"}}""").jsonObject)
+        assertEquals("18+",ready.ageRating)
     }
 }

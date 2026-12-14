@@ -1,10 +1,8 @@
 package api.library
 
 import api.auth.requireAccount
-import api.film.response
 import api.routes.positiveId
 import catalog.auth.AuthStore
-import catalog.film.Film
 import catalog.library.FilmStatus
 import catalog.library.LibraryStore
 import io.ktor.http.HttpStatusCode
@@ -28,6 +26,19 @@ internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
         store.clearStatus(account.id, call.positiveId())
         call.respond(HttpStatusCode.NoContent)
     }
+    put("/ratings/{id}") {
+        val account = call.requireAccount(auth) ?: return@put
+        val rating = call.receive<RatingRequest>().rating
+        if (rating !in 1..5) throw BadRequestException("Rating must be between 1 and 5")
+        if (!store.setRating(account.id, call.positiveId(), rating)) throw NotFoundException()
+        call.respond(HttpStatusCode.NoContent)
+    }
+    delete("/ratings/{id}") {
+        val account = call.requireAccount(auth) ?: return@delete
+        store.clearRating(account.id, call.positiveId())
+        call.respond(HttpStatusCode.NoContent)
+    }
 }
 
 @Serializable private data class StatusRequest(val status: FilmStatus)
+@Serializable internal data class RatingRequest(val rating: Int)

@@ -103,12 +103,17 @@ internal fun Route.typedRoutes(
                 )
             )
         }
+        val order = store.sectionOrder(type)
+        val ordered = if (order.isEmpty()) sections else sections
+            .mapIndexed { index, section -> section to (order[section.key] ?: (1000 + index)) }
+            .sortedBy { it.second }
+            .map { it.first }
         call.respondCatalog(
             accountId = user.id,
             packs = packs,
             recommendations = DeckSummary(deckState = rec.state, availableCount = rec.available),
             type = type,
-            sections = sections,
+            sections = ordered,
             version = rec.version + store.catalogVersion(
                 viewer = user.id,
                 premium = user.premium

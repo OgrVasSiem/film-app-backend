@@ -6,16 +6,18 @@ import database.jdbc.query
 import javax.sql.DataSource
 
 internal class PostgresRecommendations(private val source: DataSource) : RecommendationsStore {
-    override suspend fun dailyPick(accountId: Long): DailyPick = source.query(
-        """SELECT d.source,d.completed,coalesce(d.day,public.catalog_today()) AS pick_day,f.*
+    override suspend fun dailyPick(accountId: Long, mood: String): DailyPick = source.query(
+        """SELECT d.source,d.completed,d.mood,d.day,coalesce(d.day,public.catalog_today()) AS pick_day,f.*,b.title AS because_title
            FROM (VALUES (1)) seed(n)
-           LEFT JOIN LATERAL daily_pick(?) d ON true
-           LEFT JOIN films f ON f.id=d.film_id""", accountId
+           LEFT JOIN LATERAL daily_pick(?,?) d ON true
+           LEFT JOIN films f ON f.id=d.film_id
+           LEFT JOIN films b ON b.id=d.because_film_id""", accountId, mood
     ) { row ->
         val card = row.getObject("id")?.let { film(row) }
         val refresh = row.getDate("pick_day").toLocalDate().plusDays(1)
             .atStartOfDay(PeriodWindow.zone).toInstant().toString()
-        DailyPick(card, row.getString("source") ?: "EXHAUSTED", row.getBoolean("completed"), refresh)
+        DailyPick(card, row.getString("source") ?: "EXHAUSTED", row.getBoolean("completed"), refresh,
+            row.getString("mood").orEmpty(), row.getString("because_title"))
     }.single()
 
     override suspend fun recommendations(accountId: Long, offset: Int, limit: Int): Recommendations {

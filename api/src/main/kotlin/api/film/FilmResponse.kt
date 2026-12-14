@@ -11,6 +11,17 @@ import kotlinx.serialization.Serializable
     val votes: Long?
 )
 
+@Serializable internal data class WatchOnlineResponse(
+    val name: String,
+    val url: String?,
+    val logoUrl: String?
+)
+
+@Serializable internal data class CommunityRatingResponse(
+    val value: Double,
+    val votes: Long
+)
+
 @Serializable internal data class FilmResponse(
     val id: Long,
     val title: String,
@@ -24,10 +35,17 @@ import kotlinx.serialization.Serializable
     val rating: RatingResponse?,
     val premiereDate: String?,
     val contentType: String,
+    val countries: List<String> = emptyList(),
+    val ageRating: String? = null,
+    val watchOnline: List<WatchOnlineResponse>? = null,
+    val userRating: CommunityRatingResponse? = null,
+    val viewerRating: Int? = null,
 )
 
 internal fun CatalogCard.response(call: ApplicationCall) = with(fields) { FilmResponse(
     id, title, description, posterUrl?.takeIf { it.startsWith("/api/posters/") }?.let { path ->
         call.attributes[PublicOriginKey] + path
-    }, year, director, actors, durationMinutes, genres, rating?.let { RatingResponse(it.value,"KINOPOISK",it.votes) }, premiereDate, contentType
+    }, year, director, actors, durationMinutes, genres, rating?.let { RatingResponse(it.value,"KINOPOISK",it.votes) }, premiereDate, contentType,
+    countries, ageRating, watchOnline.takeIf { it.isNotEmpty() }?.map { WatchOnlineResponse(it.name, it.url, it.logoUrl) },
+    userRating?.let { CommunityRatingResponse(it.value, it.votes) }, viewerRating
 ) }

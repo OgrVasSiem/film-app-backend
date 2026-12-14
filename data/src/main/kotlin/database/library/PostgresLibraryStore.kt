@@ -14,6 +14,18 @@ internal class PostgresLibraryStore(private val source: DataSource) : LibrarySto
         source.query("SELECT change_decision(?,?,NULL)",accountId,filmId) { it.getBoolean(1) }
     }
 
+    override suspend fun setRating(accountId: Long, filmId: Long, rating: Int): Boolean =
+        source.query(
+            """INSERT INTO film_ratings(account_id,film_id,rating)
+               SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM films WHERE id=?)
+               ON CONFLICT(account_id,film_id) DO UPDATE SET rating=excluded.rating,updated_at=now()
+               RETURNING rating""", accountId, filmId, rating, filmId
+        ) { it.getInt(1) }.isNotEmpty()
+
+    override suspend fun clearRating(accountId: Long, filmId: Long) {
+        source.query("DELETE FROM film_ratings WHERE account_id=? AND film_id=? RETURNING film_id",accountId,filmId) { it.getLong(1) }
+    }
+
     override suspend fun overview(accountId: Long): Map<FilmStatus, LibrarySection> {
         val rows = source.query(
             """WITH counts AS (SELECT status,count(*) total FROM film_library WHERE account_id=? GROUP BY status)

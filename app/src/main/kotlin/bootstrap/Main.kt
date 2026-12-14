@@ -99,6 +99,17 @@ fun main() {
                 }
             }
         }
+        maintenance.launch {
+            while (isActive) {
+                delay(6.hours)
+                try {
+                    val removed = database.filmStore.purgeInactiveAccounts(days = 21)
+                    if (removed > 0) logger.info("Purged {} inactive anonymous accounts", removed)
+                } catch (error: SQLException) {
+                    logger.warn("Inactive account purge failed", error)
+                }
+            }
+        }
 
         server.monitor.subscribe(ApplicationStopped) {
             maintenance.cancel()

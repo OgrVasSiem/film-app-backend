@@ -45,4 +45,46 @@ internal class PostgresFilmStore(private val source: DataSource, type: String = 
                 }
         }
     }
+
+    override suspend fun sectionOrder(contentType: String): Map<String, Int> = withContext(Dispatchers.IO) {
+        source.connection.use { connection ->
+            connection.prepareStatement(
+                "SELECT key,position FROM public.section_order WHERE content_type=? ORDER BY position,key"
+            ).use { q ->
+                q.setString(1, contentType)
+                q.executeQuery().use { rows ->
+                    buildMap { while (rows.next()) put(rows.getString(1), rows.getInt(2)) }
+                }
+            }
+        }
+    }
+
+    override suspend fun setSectionOrder(contentType: String, keys: List<String>) = withContext(Dispatchers.IO) {
+        source.connection.use { connection ->
+            connection.autoCommit = false
+            try {
+                connection.prepareStatement("DELETE FROM public.section_order WHERE content_type=?").use { q ->
+                    q.setString(1, contentType)
+                    q.executeUpdate()
+                }
+                connection.prepareStatement(
+                    "INSERT INTO public.section_order(content_type,key,position) VALUES(?,?,?)"
+                ).use { q ->
+                    keys.forEachIndexed { index, key ->
+                        q.setString(1, contentType)
+                        q.setString(2, key)
+                        q.setInt(3, index)
+                        q.addBatch()
+                    }
+                    q.executeBatch()
+                }
+                connection.commit()
+            } catch (error: Exception) {
+                connection.rollback()
+                throw error
+            } finally {
+                connection.autoCommit = true
+            }
+        }
+    }
 }

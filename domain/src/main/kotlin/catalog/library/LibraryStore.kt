@@ -13,4 +13,6 @@ interface LibraryStore {
     suspend fun libraryPage(accountId: Long,status: FilmStatus,cursor: LibraryCursor?,fetch: Int,genre: String?,sort: LibrarySort): List<LibraryEntry>
     suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus): Boolean
     suspend fun clearStatus(accountId: Long, filmId: Long)
+    suspend fun setRating(accountId: Long, filmId: Long, rating: Int): Boolean
+    suspend fun clearRating(accountId: Long, filmId: Long)
 }

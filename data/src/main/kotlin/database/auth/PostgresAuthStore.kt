@@ -109,8 +109,11 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     }
 
     override suspend fun accountFor(token: String): Account? = source.query(
-        """SELECT a.*,account_streak(a.id) AS streak_days,account_active_week(a.id) AS active_days FROM sessions s JOIN accounts a ON a.id = s.account_id
-           WHERE s.token_hash = ? AND s.expires_at > now()""",
+        """WITH s AS MATERIALIZED (SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > now()),
+           touch AS (UPDATE accounts a SET last_seen_at=now() FROM s
+                     WHERE a.id=s.account_id AND a.last_seen_at < now() - interval '1 hour' RETURNING a.id)
+           SELECT a.*,account_streak(a.id) AS streak_days,account_active_week(a.id) AS active_days
+           FROM s JOIN accounts a ON a.id = s.account_id LEFT JOIN LATERAL (SELECT 1 FROM touch) t(x) ON true""",
         tokenHash(token), map = ::account
     ).singleOrNull()
 
@@ -126,6 +129,13 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     override suspend fun purgeExpiredSessions() {
         source.query("DELETE FROM sessions WHERE expires_at <= now() RETURNING account_id") { it.getLong(1) }
     }
+
+    // Only anonymous (password-less) non-premium accounts are purged; protected and paying
+    // profiles are kept regardless of inactivity. Cascade removes sessions, library, decks, activity.
+    override suspend fun purgeInactiveAccounts(days: Int): Int = source.query(
+        "DELETE FROM accounts WHERE NOT premium AND password_hash IS NULL AND last_seen_at < now() - make_interval(days => ?) RETURNING id",
+        days
+    ) { it.getLong(1) }.size
 
     @Suppress("UNCHECKED_CAST")
     private fun account(row: ResultSet) =

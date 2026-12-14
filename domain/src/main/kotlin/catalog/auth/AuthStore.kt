@@ -16,4 +16,5 @@ interface AuthStore {
     suspend fun accountById(id: Long): Account?
     suspend fun endSession(token: String)
     suspend fun purgeExpiredSessions()
+    suspend fun purgeInactiveAccounts(days: Int): Int
 }

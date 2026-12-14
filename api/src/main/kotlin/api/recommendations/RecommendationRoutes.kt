@@ -14,7 +14,16 @@ import api.dto.ErrorResponse
 
 @Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long)
 @Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?)
-@Serializable private data class Pick(val film: FilmResponse?, val source: String, val completedToday: Boolean, val nextRefreshAt: String)
+@Serializable private data class Pick(
+    val film: FilmResponse?,
+    val source: String,
+    val completedToday: Boolean,
+    val nextRefreshAt: String,
+    val mood: String = "",
+    val becauseFilm: String? = null,
+)
+
+private val moods = setOf("GRIPPING", "COZY", "FUNNY", "EMOTIONAL", "DARK", "SMART", "EPIC")
 
 internal fun ApplicationCall.pageLimit() = (request.queryParameters["limit"] ?: "10").toIntOrNull()
     ?.takeIf { it in 1..30 } ?: throw BadRequestException("Invalid limit")
@@ -37,7 +46,10 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
     }
     get("/recommendations/film") {
         val account = call.requireAccount(store) ?: return@get
-        val result = store.dailyPick(account.id)
-        call.respond(Pick(result.film?.response(call), result.source, result.completedToday, result.nextRefreshAt))
+        val mood = call.request.queryParameters["mood"]?.trim()?.uppercase()
+            ?.let { if (it == "ANY") "" else it } ?: ""
+        if (mood.isNotEmpty() && mood !in moods) throw BadRequestException("Invalid mood")
+        val result = store.dailyPick(account.id, mood)
+        call.respond(Pick(result.film?.response(call), result.source, result.completedToday, result.nextRefreshAt, result.mood, result.becauseFilm))
     }
 }

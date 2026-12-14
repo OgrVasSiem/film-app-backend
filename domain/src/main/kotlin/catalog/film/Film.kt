@@ -2,6 +2,10 @@ package catalog.film
 
 data class Rating(val value: Double, val votes: Long?)
 
+data class CommunityRating(val value: Double, val votes: Long)
+
+data class WatchOnline(val name: String, val url: String?, val logoUrl: String?)
+
 sealed interface CatalogCard {
     val fields: CardFields
     val id get() = fields.id
@@ -22,4 +26,10 @@ data class CardFields(
     val genres: List<String>,
     val rating: Rating?,
     val premiereDate: String?,
+    val countries: List<String> = emptyList(),
+    val ageRating: String? = null,
+    val watchOnline: List<WatchOnline> = emptyList(),
+    val userRating: CommunityRating? = null,
+    // Оценка текущего зрителя; заполняется только в деталях карточки.
+    val viewerRating: Int? = null,
 )
