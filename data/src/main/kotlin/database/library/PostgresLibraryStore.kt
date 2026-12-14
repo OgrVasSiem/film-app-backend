@@ -29,9 +29,10 @@ internal class PostgresLibraryStore(private val source: DataSource) : LibrarySto
     override suspend fun overview(accountId: Long): Map<FilmStatus, LibrarySection> {
         val rows = source.query(
             """WITH counts AS (SELECT status,count(*) total FROM film_library WHERE account_id=? GROUP BY status)
-               SELECT c.status,c.total,f.* FROM counts c CROSS JOIN LATERAL
-               (SELECT film_id,updated_at FROM film_library WHERE account_id=? AND status=c.status
+               SELECT c.status,c.total,f.*,r.rating AS viewer_rating FROM counts c CROSS JOIN LATERAL
+               (SELECT film_id,updated_at,account_id FROM film_library WHERE account_id=? AND status=c.status
                 ORDER BY updated_at DESC,film_id LIMIT 5) l JOIN films f ON f.id=l.film_id
+               LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=l.account_id
                ORDER BY c.status,l.updated_at DESC,f.id""",accountId,accountId
         ) { Triple(FilmStatus.valueOf(it.getString("status")),it.getLong("total"),film(it)) }
         return FilmStatus.entries.associateWith { status ->
@@ -57,8 +58,9 @@ internal class PostgresLibraryStore(private val source: DataSource) : LibrarySto
         }
         args.add(fetch)
         return source.query(
-            """SELECT f.*,l.updated_at FROM film_library l JOIN films f ON f.id=l.film_id
-               WHERE account_id=? AND status=? $filter $after ORDER BY $field $direction,f.id LIMIT ?""",
+            """SELECT f.*,l.updated_at,r.rating AS viewer_rating FROM film_library l JOIN films f ON f.id=l.film_id
+               LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=l.account_id
+               WHERE l.account_id=? AND l.status=? $filter $after ORDER BY $field $direction,f.id LIMIT ?""",
             *args.toTypedArray()
         ) { LibraryEntry(film(it),it.getTimestamp("updated_at").toInstant()) }
     }

@@ -7,11 +7,12 @@ import javax.sql.DataSource
 
 internal class PostgresRecommendations(private val source: DataSource) : RecommendationsStore {
     override suspend fun dailyPick(accountId: Long, mood: String): DailyPick = source.query(
-        """SELECT d.source,d.completed,d.mood,d.day,coalesce(d.day,public.catalog_today()) AS pick_day,f.*,b.title AS because_title
+        """SELECT d.source,d.completed,d.mood,d.day,coalesce(d.day,public.catalog_today()) AS pick_day,f.*,b.title AS because_title,r.rating AS viewer_rating
            FROM (VALUES (1)) seed(n)
            LEFT JOIN LATERAL daily_pick(?,?) d ON true
            LEFT JOIN films f ON f.id=d.film_id
-           LEFT JOIN films b ON b.id=d.because_film_id""", accountId, mood
+           LEFT JOIN films b ON b.id=d.because_film_id
+           LEFT JOIN film_ratings r ON r.film_id=d.film_id AND r.account_id=?""", accountId, mood, accountId
     ) { row ->
         val card = row.getObject("id")?.let { film(row) }
         val refresh = row.getDate("pick_day").toLocalDate().plusDays(1)
@@ -33,10 +34,11 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
                page AS (SELECT * FROM pool ORDER BY pos LIMIT ? OFFSET ?)
                SELECT CASE WHEN votes=0 THEN 'NEEDS_SELECTION' WHEN n=0 THEN 'EXHAUSTED' ELSE 'READY' END state,
                       n, md5(w.starts::text || w.paid::text || ids) version,
-                      w.refresh_at, f.*
+                      w.refresh_at, f.*, r.rating AS viewer_rating
                FROM slot w CROSS JOIN stats CROSS JOIN profile LEFT JOIN page ON true
-               LEFT JOIN films f ON f.id=page.film_id ORDER BY page.pos""",
-            accountId,accountId,accountId,limit,offset
+               LEFT JOIN films f ON f.id=page.film_id
+               LEFT JOIN film_ratings r ON r.film_id=page.film_id AND r.account_id=? ORDER BY page.pos""",
+            accountId,accountId,accountId,limit,offset,accountId
         ) { r ->
             val summary = Recommendations(r.getString("state"), r.getLong("n"), r.getString("version"), emptyList(), r.getTimestamp("refresh_at")?.toInstant()?.toString())
             summary to r.getObject("id")?.let { film(r) }

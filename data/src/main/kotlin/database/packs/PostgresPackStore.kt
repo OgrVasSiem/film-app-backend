@@ -26,15 +26,16 @@ internal class PostgresPackStore(private val source: DataSource) : PackStore {
 
     override suspend fun filmPage(packId: Long, accountId: Long, cursor: FilmCursor?, fetch: Int): List<PositionedFilm> {
         val after = if (cursor == null) "" else "AND (p.position, f.id) > (?, ?)"
-        val parameters = mutableListOf<Any>(packId, accountId)
+        val parameters = mutableListOf<Any>(accountId, packId, accountId)
         if (cursor != null) {
             parameters.add(cursor.position)
             parameters.add(cursor.filmId)
         }
         parameters.add(fetch)
         return source.query(
-            """SELECT f.*, p.position FROM pack_films p JOIN films f ON f.id=p.film_id
+            """SELECT f.*, p.position, r.rating AS viewer_rating FROM pack_films p JOIN films f ON f.id=p.film_id
                JOIN editorial_packs v ON v.id=p.pack_id
+               LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=?
                WHERE p.pack_id=? AND NOT EXISTS(SELECT 1 FROM pack_films other JOIN films alias ON alias.id=other.film_id
             WHERE other.pack_id=p.pack_id AND alias.poiskkino_id=f.poiskkino_id AND (other.position,alias.id)<(p.position,f.id))
            AND NOT film_is_decided(?,f) $after

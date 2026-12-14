@@ -1,6 +1,9 @@
 package database.library
 
 import catalog.library.FilmStatus
+import catalog.library.LibrarySort
+import catalog.recommendations.PeriodKind
+import catalog.recommendations.PeriodWindow
 import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import database.PostgresFilmStore
@@ -34,6 +37,7 @@ class FeatureAdditionsTest {
         "Соседи сверху" to "{комедия,семейный}",
     )
     private val filmIds = mutableListOf<Long>()
+    private var packId: Long = 0
 
     @BeforeAll
     fun setUp() {
@@ -94,6 +98,28 @@ class FeatureAdditionsTest {
         assertEquals(3.5, requireNotNull(store.detail(second.id, film)).fields.userRating?.value)
         assertEquals(2, requireNotNull(store.detail(first.id, film)).fields.viewerRating)
 
+        // viewerRating виден во всех списочных ответах (A2). Позитив — комедия, чтобы f5 попала в колоду.
+        assertTrue(store.setRating(first.id, filmIds[1], 2))
+        assertTrue(store.setRating(first.id, filmIds[4], 3))
+        assertTrue(store.setStatus(first, filmIds[1], FilmStatus.WILL_WATCH))
+        assertEquals(2, store.overview(first.id).getValue(FilmStatus.WILL_WATCH).films.single().fields.viewerRating)
+        assertEquals(
+            2,
+            store.libraryPage(first.id, FilmStatus.WILL_WATCH, null, 10, null, LibrarySort.ADDED_DESC)
+                .single().film.fields.viewerRating
+        )
+        val packPage = store.filmPage(packId, first.id, null, 10)
+        assertEquals(3, packPage.first { it.film.id == filmIds[4] }.film.fields.viewerRating)
+        assertNull(packPage.first { it.film.id == filmIds[0] }.film.fields.viewerRating)
+        val deck = store.recommendations(first.id, 0, 10)
+        assertEquals("READY", deck.state)
+        assertEquals(3, deck.films.first { it.id == filmIds[4] }.fields.viewerRating)
+        assertEquals(3, store.dailyPick(first.id, "FUNNY").film?.fields?.viewerRating)
+        // Секционные страницы исполняются с новым join (DAY — snapshot, MONTH — manualPage).
+        val day = store.periodPage(first.id, false, PeriodWindow.current(PeriodKind.DAY), 0, 10)
+        assertEquals(3, day.items.first { it.card.id == filmIds[4] }.card.fields.viewerRating)
+        store.periodPage(first.id, false, PeriodWindow.current(PeriodKind.MONTH), 0, 10)
+
         store.clearRating(first.id, film)
         val after = requireNotNull(store.detail(first.id, film))
         assertNull(after.fields.viewerRating)
@@ -153,6 +179,7 @@ class FeatureAdditionsTest {
                 q.executeQuery().use { rows ->
                     rows.next()
                     val pack = rows.getLong(1)
+                    packId = pack
                     db.prepareStatement("INSERT INTO pack_films(pack_id,film_id,position) VALUES(?,?,?)").use { link ->
                         filmIds.forEachIndexed { index, film ->
                             link.setLong(1, pack); link.setLong(2, film); link.setInt(3, index + 1); link.addBatch()

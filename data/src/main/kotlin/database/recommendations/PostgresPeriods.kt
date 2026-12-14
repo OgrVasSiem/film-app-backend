@@ -61,8 +61,10 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
                 val result = db.prepareStatement("""WITH candidates AS ($candidates), selected AS ($selection),
                     available AS (SELECT s.pos,f.* FROM selected s JOIN films f USING(id) WHERE NOT film_is_decided(?,f)),
                     page AS (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?)
-                    SELECT stats.n,page.* FROM (SELECT count(*) n FROM available) stats LEFT JOIN page ON true ORDER BY pos""").use { q ->
-                    params.forEachIndexed { i,v -> q.setObject(i+1,v) }
+                    SELECT stats.n,page.*,r.rating AS viewer_rating FROM (SELECT count(*) n FROM available) stats
+                    LEFT JOIN page ON true
+                    LEFT JOIN film_ratings r ON r.film_id=page.id AND r.account_id=? ORDER BY pos""").use { q ->
+                    (params + viewer).forEachIndexed { i,v -> q.setObject(i+1,v) }
                     q.executeQuery().use { r ->
                         val items = mutableListOf<SystemItem>()
                         var total = 0L
@@ -98,9 +100,10 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
             md5(coalesce((SELECT to_jsonb(p)::text FROM pack p),'') ||
                 coalesce((SELECT string_agg(to_jsonb(m)::text,',' ORDER BY position,id) FROM members m),'')) rev
         )
-        SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.* FROM summary s LEFT JOIN pack p ON true
-        LEFT JOIN (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?) page ON true ORDER BY page.pos""",
-            w.kind.name,w.start,deckSize(premium),viewer,premium,after,limit) { r ->
+        SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.*,r.rating AS viewer_rating FROM summary s LEFT JOIN pack p ON true
+        LEFT JOIN (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?) page ON true
+        LEFT JOIN film_ratings r ON r.film_id=page.id AND r.account_id=? ORDER BY page.pos""",
+            w.kind.name,w.start,deckSize(premium),viewer,premium,after,limit,viewer) { r ->
             val summary=SystemPage(r.getLong("n"),emptyList(),r.getString("pack_title"),r.getString("cover_file"),
                 r.getDate("starts")?.toLocalDate(),r.getString("rev"),r.getBoolean("premium") && !premium)
             summary to r.getObject("id")?.let { SystemItem(r.getLong("pos"),film(r)) }
