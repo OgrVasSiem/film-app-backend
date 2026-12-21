@@ -12,12 +12,12 @@ import org.junit.jupiter.api.TestInstance
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-class PersonalDeckCooldownTest {
+class PersonalDeckRewardTest {
     private val postgres = PostgreSQLContainer(DockerImageName.parse("postgres:17"))
     private lateinit var pool: HikariDataSource
     private lateinit var store: PostgresFilmStore
@@ -32,7 +32,7 @@ class PersonalDeckCooldownTest {
         })
         DatabaseMigrator(pool).migrate()
         store = PostgresFilmStore(pool)
-        seedPack(12)
+        seedPack(30)
     }
 
     @AfterAll
@@ -42,79 +42,84 @@ class PersonalDeckCooldownTest {
     }
 
     @Test
-    fun freeKeepsFiveMinuteWaitAndPremiumFlipsInstantly() = runBlocking {
-        val session = store.start()
-        val id = session.account.id
+    fun freeDeckUnlocksViaReward() = runBlocking {
+        val id = store.start().account.id
         val films = filmIds()
         decide(id, films[0], "WILL_WATCH")
 
-        val first = store.recommendations(id, 0, 10)
+        val first = store.recommendations(id, 0, 20)
         assertEquals("READY", first.state)
-        assertEquals(10, first.available)
-        assertNull(first.nextRefreshAt)
+        assertEquals(20, first.available)
+        assertNull(first.nextRefreshAt, "таймера ожидания больше нет")
+        assertFalse(first.rewardAvailable)
 
-        // Decide every deck member; the 12th film stays outside the free deck of 10.
-        val members = first.films.map { it.id }
-        val last = films.first { it != films[0] && it !in members }
-        members.forEach { decide(id, it, "WONT_WATCH") }
-        val waiting = store.recommendations(id, 0, 0)
-        assertEquals("EXHAUSTED", waiting.state)
-        assertEquals(0, waiting.available)
-        assertNotNull(waiting.nextRefreshAt, "free account must keep the cooldown timer")
-
-        makePremium(id, "deck-purchase")
-        val flipped = store.recommendations(id, 0, 0)
-        assertEquals("READY", flipped.state)
-        assertEquals(1, flipped.available)
-        assertNull(flipped.nextRefreshAt)
-
-        decide(id, last, "WONT_WATCH")
+        first.films.map { it.id }.forEach { decide(id, it, "WONT_WATCH") }
         val exhausted = store.recommendations(id, 0, 0)
         assertEquals("EXHAUSTED", exhausted.state)
-        assertNull(exhausted.nextRefreshAt, "premium exhaustion must not carry a refresh date")
+        assertNull(exhausted.nextRefreshAt)
+        assertTrue(exhausted.rewardAvailable, "free предлагается rewarded-реклама, пока есть кандидаты")
+
+        // Без награды колода не пересобирается.
+        assertEquals("EXHAUSTED", store.recommendations(id, 0, 20).state)
+
+        store.deckReward(id)
+        val unlocked = store.recommendations(id, 0, 20)
+        assertEquals("READY", unlocked.state)
+        assertEquals(9, unlocked.available)
+
+        // Награда сгорела: следующая колода снова за рекламу (кандидатов уже нет).
+        unlocked.films.map { it.id }.forEach { decide(id, it, "WONT_WATCH") }
+        val done = store.recommendations(id, 0, 0)
+        assertEquals("EXHAUSTED", done.state)
+        assertFalse(done.rewardAvailable, "без кандидатов реклама не предлагается")
     }
 
     @Test
-    fun premiumNeverEntersCooldown() = runBlocking {
-        val session = store.start()
-        val id = session.account.id
+    fun premiumRefillsInstantlyUntilExhausted() = runBlocking {
+        val id = store.start().account.id
         makePremium(id, "premium-direct")
         val films = filmIds()
         decide(id, films[0], "WILL_WATCH")
 
-        val first = store.recommendations(id, 0, 0)
+        val first = store.recommendations(id, 0, 25)
         assertEquals("READY", first.state)
-        assertEquals(11, first.available)
+        assertEquals(25, first.available)
+        first.films.map { it.id }.forEach { decide(id, it, "WONT_WATCH") }
 
-        films.drop(1).forEach { decide(id, it, "WONT_WATCH") }
-        val after = store.recommendations(id, 0, 0)
-        assertEquals("EXHAUSTED", after.state)
-        assertNull(after.nextRefreshAt)
+        val refilled = store.recommendations(id, 0, 0)
+        assertEquals("READY", refilled.state, "premium пополняется сразу, без рекламы")
+        assertEquals(4, refilled.available)
+        assertFalse(refilled.rewardAvailable)
+
+        store.recommendations(id, 0, 10).films.map { it.id }.forEach { decide(id, it, "WONT_WATCH") }
+        val done = store.recommendations(id, 0, 0)
+        assertEquals("EXHAUSTED", done.state)
+        assertNull(done.nextRefreshAt)
+        assertFalse(done.rewardAvailable)
         assertTrue(cooldownStamp(id) == null, "premium deck must not get refresh_at")
     }
 
     @Test
-    fun undoReopensCoolingDeck() = runBlocking {
-        val session = store.start()
-        val id = session.account.id
+    fun undoReopensExhaustedDeck() = runBlocking {
+        val id = store.start().account.id
         val films = filmIds()
         decide(id, films[0], "WILL_WATCH")
-        val deck = store.recommendations(id, 0, 10)
+        val deck = store.recommendations(id, 0, 20)
         val members = deck.films.map { it.id }
         members.forEach { decide(id, it, "WONT_WATCH") }
-        val waiting = store.recommendations(id, 0, 0)
-        assertEquals("EXHAUSTED", waiting.state)
-        assertNotNull(waiting.nextRefreshAt)
+        val exhausted = store.recommendations(id, 0, 0)
+        assertEquals("EXHAUSTED", exhausted.state)
+        assertTrue(exhausted.rewardAvailable)
 
         decide(id, members.first(), null)
         val reopened = store.recommendations(id, 0, 0)
         assertEquals("READY", reopened.state)
         assertEquals(1, reopened.available)
-        assertNull(reopened.nextRefreshAt)
+        assertFalse(reopened.rewardAvailable)
     }
 
     @Test
-    fun starterIsLazyStableAndRespectsCooldown() = runBlocking {
+    fun starterIsLazyStableAndUnlocksViaReward() = runBlocking {
         val id = store.start().account.id
         val empty = store.recommendations(id, 0, 0)
         assertEquals("NEEDS_SELECTION", empty.state)
@@ -135,13 +140,15 @@ class PersonalDeckCooldownTest {
         assertEquals(ids.drop(1), resumed.films.map { it.id })
         ids.drop(1).forEach { decide(id, it, "WONT_WATCH") }
         val waiting = store.recommendations(id, 0, 10, open = true)
-        assertNotNull(waiting.nextRefreshAt)
+        assertEquals("EXHAUSTED", waiting.state)
+        assertNull(waiting.nextRefreshAt, "после учебных свайпов таймер не включается")
         assertTrue(waiting.films.isEmpty())
-        makePremium(id, "training-upgrade")
-        val paid = store.recommendations(id, 0, 25)
-        assertNull(paid.nextRefreshAt)
-        assertTrue(!paid.onboarding)
-        assertEquals(2, paid.films.size)
+        assertTrue(waiting.rewardAvailable)
+        store.deckReward(id)
+        val personal = store.recommendations(id, 0, 20)
+        assertEquals("READY", personal.state)
+        assertFalse(personal.onboarding)
+        assertEquals(20, personal.films.size)
     }
 
     @Test
@@ -152,9 +159,12 @@ class PersonalDeckCooldownTest {
         assertEquals(10, first.films.size)
         first.films.forEach { decide(id, it.id, "WONT_WATCH") }
         val remaining = store.recommendations(id, 0, 10, open = true)
-        assertEquals(2, remaining.films.size)
+        assertEquals(10, remaining.films.size)
         assertTrue(remaining.onboarding)
         remaining.films.forEach { decide(id, it.id, "WONT_WATCH") }
+        val third = store.recommendations(id, 0, 10, open = true)
+        assertEquals(10, third.films.size)
+        third.films.forEach { decide(id, it.id, "WONT_WATCH") }
         assertEquals("EXHAUSTED", store.recommendations(id, 0, 0).state)
     }
 
@@ -177,6 +187,13 @@ class PersonalDeckCooldownTest {
         assertEquals(9, store.recommendations(id, 0, 0).available)
         decide(id, cards.first(), null)
         assertEmpty(store.recommendations(id, 0, 0))
+    }
+
+    @Test
+    fun rewardWithoutDeckIsNoop() = runBlocking {
+        val id = store.start().account.id
+        store.deckReward(id)
+        assertEquals("NEEDS_SELECTION", store.recommendations(id, 0, 0).state)
     }
 
     private fun seedPack(count: Int) {

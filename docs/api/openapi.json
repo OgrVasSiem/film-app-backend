@@ -1856,7 +1856,7 @@
                     "recommendations": {
                       "type": "object",
                       "properties": {
-                        "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Окончание ожидания бесплатной колоды. При активном таймере по нажатию открыть Premium."},
+                        "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Зарезервировано: теперь всегда null — таймер ожидания колоды удалён."}, "rewardAvailable": {"type":"boolean","description":"true — free-пользователь может посмотреть rewarded-рекламу и вызвать POST /api/{type}/recommendations/deck/reward для новой колоды; у Premium и при исчерпании кандидатов — false."},
                         "deckState": {
                           "type": "string",
                           "enum": [
@@ -1864,7 +1864,7 @@
                             "READY",
                             "EXHAUSTED"
                           ],
-                          "description": "NEEDS_SELECTION — показывать пустой блок без постеров: у пользователя нет позитивных решений, учебная колода ещё не открыта. Только по нажатию запросить GET /api/{type}/recommendations/deck?open=true&limit=10. READY — колода доступна, EXHAUSTED — проверьте nextRefreshAt."
+                          "description": "NEEDS_SELECTION — показывать пустой блок без постеров: у пользователя нет позитивных решений, учебная колода ещё не открыта. Только по нажатию запросить GET /api/{type}/recommendations/deck?open=true&limit=10. READY — колода доступна, EXHAUSTED — колода исчерпана: free предложите rewarded-рекламу при rewardAvailable=true, у Premium пополнится сразу."
                         },
                         "availableCount": {
                           "type": "integer",
@@ -1872,7 +1872,7 @@
                         }
                       },
                       "required": [
-                        "onboarding", "nextRefreshAt", "deckState",
+                        "onboarding", "nextRefreshAt", "rewardAvailable", "deckState",
                         "availableCount"
                       ]
                     },
@@ -2485,13 +2485,40 @@
         }
       ]
     },
+    "/api/{type}/recommendations/deck/reward": {
+      "post": {
+        "tags": ["Catalog"],
+        "operationId": "unlockRecommendationDeckReward",
+        "description": "Разблокировать следующую колоду «Для вас» после показа rewarded-рекламы (только free; Premium пополняется без награды). Вызывать ТОЛЬКО после успешного callback выдачи награды от рекламной SDK, с реальным уникальным eventId для каждого показа (при сетевом повторе сохранять тот же UUID). Идемпотентно. После 204 обычный GET /api/{type}/recommendations/deck вернёт новую колоду (до 20 карточек). Награда разовая: сгорает, когда новая колода выдана.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "eventId": {"type": "string", "format": "uuid", "description": "Уникальный UUID показа rewarded-рекламы"}
+                },
+                "required": ["eventId"]
+              },
+              "example": {"eventId": "3f2b8c1e-9d4a-4c7e-8f2a-1b6d5e4c3a29"}
+            }
+          }
+        },
+        "responses": {
+          "204": {"description": "Награда зачтена, следующая колода разблокирована"},
+          "400": {"description": "INVALID_EVENT: eventId не является валидным UUID"},
+          "401": {"description": "Valid bearer token required"}
+        }
+      }
+    },
     "/api/{type}/recommendations/deck": {
       "get": {
         "tags": [
           "Catalog"
         ],
         "operationId": "getRecommendationDeck",
-        "description": "Состав колоды собирается вкусовым ранжером (общим с «Что смотрим вечером?»): мнения — WILL_WATCH/позитивный WATCHED +1, WONT_WATCH −1, LATER +0.35, оценка r (1–10, r≠6) — (r−6)×0.625; сходство карточек — жанры 0.4, режиссёр 0.3, актёры 0.2, близость года до 0.1; качество — рейтинг КП с уверенностью по числу голосов. ~20% колоды — слоты исследования (случайные лидеры качества), остальные — по вкусу с MMR-штрафом за похожесть на уже выбранные карточки. Порядок сохраняется до завершения, решения исключаются. Без положительных сигналов запрос БЕЗ open=true колоду не создаёт и возвращает NEEDS_SELECTION с onboarding=true и пустым items (клиент показывает заглушку с кнопкой); учебная колода из 10 случайных качественных карточек создаётся только по open=true. Если просто открыть и закрыть стартовую колоду, каталог по-прежнему вернёт NEEDS_SELECTION и availableCount=0. Повторное открытие вернёт те же карточки. Ожидание после завершения у бесплатных пользователей 5 минут, у Premium его нет. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
+        "description": "Состав колоды собирается вкусовым ранжером (общим с «Что смотрим вечером?»): мнения — WILL_WATCH/позитивный WATCHED +1, WONT_WATCH −1, LATER +0.35, оценка r (1–10, r≠6) — (r−6)×0.625; сходство карточек — жанры 0.4, режиссёр 0.3, актёры 0.2, близость года до 0.1; качество — рейтинг КП с уверенностью по числу голосов. ~20% колоды — слоты исследования (случайные лидеры качества), остальные — по вкусу с MMR-штрафом за похожесть на уже выбранные карточки. Порядок сохраняется до завершения, решения исключаются. Без положительных сигналов запрос БЕЗ open=true колоду не создаёт и возвращает NEEDS_SELECTION с onboarding=true и пустым items (клиент показывает заглушку с кнопкой); учебная колода из 10 случайных качественных карточек создаётся только по open=true. Если просто открыть и закрыть стартовую колоду, каталог по-прежнему вернёт NEEDS_SELECTION и availableCount=0. Повторное открытие вернёт те же карточки. Таймера ожидания больше нет (nextRefreshAt всегда null): следующая колода free (до 20 карточек) открывается за rewarded-рекламу — при rewardAvailable=true клиент показывает рекламу и вызывает POST /api/{type}/recommendations/deck/reward; Premium (до 25 карточек) пополняется мгновенно и бесплатно, пока кандидаты не исчерпаны. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
         "parameters": [
           {
             "in": "query",
@@ -2531,7 +2558,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Окончание ожидания бесплатной колоды. При активном таймере по нажатию открыть Premium."},
+                    "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Зарезервировано: теперь всегда null — таймер ожидания колоды удалён."}, "rewardAvailable": {"type":"boolean","description":"true — free-пользователь может посмотреть rewarded-рекламу и вызвать POST /api/{type}/recommendations/deck/reward для новой колоды; у Premium и при исчерпании кандидатов — false."},
                     "state": {
                       "type": "string",
                       "enum": [
@@ -2553,13 +2580,13 @@
                     }
                   },
                   "required": [
-                    "onboarding", "nextRefreshAt", "state",
+                    "onboarding", "nextRefreshAt", "rewardAvailable", "state",
                     "items",
                     "nextCursor"
                   ]
                 },
                 "example": {
-                  "onboarding": false, "nextRefreshAt": null, "state": "EXHAUSTED",
+                  "onboarding": false, "nextRefreshAt": null, "rewardAvailable": true, "state": "EXHAUSTED",
                   "items": [],
                   "nextCursor": null
                 }

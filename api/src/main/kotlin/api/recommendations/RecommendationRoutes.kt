@@ -7,13 +7,16 @@ import catalog.FilmStore
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.*
+import java.util.UUID
 import kotlinx.serialization.Serializable
 import api.dto.ErrorResponse
 
-@Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long, val onboarding: Boolean, val nextRefreshAt: String?)
-@Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?, val onboarding: Boolean, val nextRefreshAt: String?)
+@Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long, val onboarding: Boolean, val nextRefreshAt: String?, val rewardAvailable: Boolean = false)
+@Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?, val onboarding: Boolean, val nextRefreshAt: String?, val rewardAvailable: Boolean = false)
+@Serializable private data class DeckReward(val eventId: String)
 @Serializable private data class Pick(
     val film: FilmResponse?,
     val source: String,
@@ -43,7 +46,14 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
             return@get call.respond(HttpStatusCode.Conflict, ErrorResponse("DECK_CHANGED","Restart from the first page"))
         val end = offset + result.films.size
         call.respond(Deck(result.state,result.films.map { it.response(call) },
-            if (end < result.available) "${prefix}${result.version}:$end" else null, result.onboarding, result.nextRefreshAt))
+            if (end < result.available) "${prefix}${result.version}:$end" else null, result.onboarding, result.nextRefreshAt, result.rewardAvailable))
+    }
+    post("/recommendations/deck/reward") {
+        val account = call.requireAccount(store) ?: return@post
+        val reward = call.receive<DeckReward>()
+        runCatching { UUID.fromString(reward.eventId) }.getOrElse { throw BadRequestException("INVALID_EVENT") }
+        store.deckReward(account.id)
+        call.respond(HttpStatusCode.NoContent)
     }
     get("/recommendations/film") {
         val account = call.requireAccount(store) ?: return@get

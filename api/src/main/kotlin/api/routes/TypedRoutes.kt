@@ -111,7 +111,7 @@ internal fun Route.typedRoutes(
         call.respondCatalog(
             accountId = user.id,
             packs = packs,
-            recommendations = DeckSummary(deckState = rec.state, availableCount = rec.available, onboarding = rec.onboarding, nextRefreshAt = rec.nextRefreshAt),
+            recommendations = DeckSummary(deckState = rec.state, availableCount = rec.available, onboarding = rec.onboarding, nextRefreshAt = rec.nextRefreshAt, rewardAvailable = rec.rewardAvailable),
             type = type,
             sections = ordered,
             version = rec.version + store.catalogVersion(

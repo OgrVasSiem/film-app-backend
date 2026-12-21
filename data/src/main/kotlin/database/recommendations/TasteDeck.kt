@@ -5,7 +5,6 @@ import database.jdbc.read
 import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Timestamp
-import java.time.Duration
 import java.time.Instant
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -14,68 +13,53 @@ internal data class DeckWindow(
     val starts: Instant,
     val members: List<Long>,
     val paid: Boolean,
-    val refreshAt: Instant?,
     val onboarding: Boolean,
+    val rewardAvailable: Boolean = false,
 )
 
-private const val FREE_DECK = 10
+private const val FREE_DECK = 20
 private const val PAID_DECK = 25
 private const val TRAINING_DECK = 10
-private val COOLDOWN: Duration = Duration.ofMinutes(5)
 
-private data class SavedDeck(val starts: Instant, val members: List<Long>, val refreshAt: Instant?, val training: Boolean)
+private data class SavedDeck(val starts: Instant, val members: List<Long>, val training: Boolean, val adUnlock: Boolean)
 
 private fun ResultSet.tasteCard() = EveningCard(
     getLong("id"), getObject("poiskkino_id") as Long?, words("genres"), words("actors"), directorSet(),
     getObject("release_year") as Int?, "", getDouble("rating_kp"), getLong("votes_kp"), 0
 )
 
-// Правила окна V41/V26 (фиксированный состав, кулдаун 5 минут для free, premium без кулдауна,
-// учебная колода), но состав собирается вкусовым ранжером вместо SQL recommendation_pool.
+// Правила окна: фиксированный состав до исчерпания, учебная колода только по явному open.
+// Таймера ожидания больше нет: free открывает следующую колоду за rewarded-рекламу (ad_unlock),
+// premium пополняет колоду мгновенно, пока кандидаты не закончатся.
 internal fun Connection.personalDeckWindow(viewer: Long, open: Boolean, random: Random): DeckWindow {
     val (paid, now) = read("SELECT premium, clock_timestamp() FROM public.accounts WHERE id=? FOR UPDATE", viewer) {
         it.getBoolean(1) to it.getTimestamp(2).toInstant()
     }.single()
     val deck = read(
-        "SELECT starts,members,refresh_at,training FROM public.personal_decks " +
+        "SELECT starts,members,training,ad_unlock FROM public.personal_decks " +
             "WHERE account_id=? AND catalog=current_schema() AND premium=?", viewer, paid
     ) { row ->
         SavedDeck(
             row.getTimestamp("starts").toInstant(),
             (row.getArray("members").array as Array<*>).map { (it as Number).toLong() },
-            row.getTimestamp("refresh_at")?.toInstant(),
             row.getBoolean("training"),
+            row.getBoolean("ad_unlock"),
         )
     }.singleOrNull()
 
-    var members = deck?.members.orEmpty()
-    var refreshAt = deck?.refreshAt
-    if (members.isNotEmpty() && refreshAt == null &&
-        !read("SELECT public.personal_cards_left(?,?,?)", viewer, members.toTypedArray(), paid) { it.getBoolean(1) }.single()
-    ) {
-        if (paid) {
-            // No cooldown for premium: drop the finished deck so it is rebuilt below.
-            members = emptyList()
-        } else {
-            refreshAt = now.plus(COOLDOWN)
-            exec(
-                "UPDATE public.personal_decks SET refresh_at=? " +
-                    "WHERE account_id=? AND catalog=current_schema() AND premium=?",
-                Timestamp.from(refreshAt), viewer, paid
-            )
-        }
+    val members = deck?.members.orEmpty()
+    val cardsLeft = members.isNotEmpty() &&
+        read("SELECT public.personal_cards_left(?,?,?)", viewer, members.toTypedArray(), paid) { it.getBoolean(1) }.single()
+    if (cardsLeft) {
+        return DeckWindow(deck!!.starts, members, paid, deck.training)
     }
-
-    return when {
-        !paid && refreshAt != null && refreshAt.isAfter(now) ->
-            DeckWindow(deck!!.starts, emptyList(), paid, refreshAt, false)
-        members.isNotEmpty() && refreshAt == null ->
-            DeckWindow(deck!!.starts, members, paid, null, deck.training)
-        else -> rebuildDeck(viewer, paid, open, random, now, hadDeck = deck != null)
-    }
+    return rebuildDeck(viewer, paid, open, random, now, deck, exhaustedPrevious = members.isNotEmpty())
 }
 
-private fun Connection.rebuildDeck(viewer: Long, paid: Boolean, open: Boolean, random: Random, now: Instant, hadDeck: Boolean): DeckWindow {
+private fun Connection.rebuildDeck(
+    viewer: Long, paid: Boolean, open: Boolean, random: Random, now: Instant,
+    deck: SavedDeck?, exhaustedPrevious: Boolean,
+): DeckWindow {
     val fresh = read("SELECT NOT EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND positive)", viewer) {
         it.getBoolean(1)
     }.single()
@@ -83,34 +67,49 @@ private fun Connection.rebuildDeck(viewer: Long, paid: Boolean, open: Boolean, r
     val training: Boolean
     if (fresh) {
         // Reading the starter deck is not a taste signal: without an explicit open it stays hidden.
-        if (!open) {
-            val anyCandidate = read(
-                """SELECT 1 FROM films f WHERE coalesce(f.poiskkino_id,-f.id) NOT IN (
-                       SELECT coalesce(chosen.poiskkino_id,-chosen.id) FROM film_library l
-                       JOIN films chosen ON chosen.id=l.film_id WHERE l.account_id=?
-                   ) AND EXISTS (
-                       SELECT 1 FROM pack_films pf JOIN visible_film_packs p ON p.id=pf.pack_id
-                       WHERE pf.film_id=f.id AND (NOT p.premium OR ?)) LIMIT 1""", viewer, paid
-            ) { true }.isNotEmpty()
-            return DeckWindow(Instant.EPOCH, emptyList(), paid, null, anyCandidate)
-        }
+        // Учебные колоды рекламной блокировкой не облагаются.
+        if (!open) return DeckWindow(Instant.EPOCH, emptyList(), paid, anyCandidate(viewer, paid))
         members = trainingSelection(tasteCandidates(viewer, paid), random)
         training = members.isNotEmpty()
     } else {
+        if (!paid && exhaustedPrevious && !(deck?.adUnlock ?: false)) {
+            // Колода исчерпана, реклама не просмотрена: состав не пересобирается.
+            // Undo решения вернёт cardsLeft и снова откроет эти же карточки.
+            return DeckWindow(deck!!.starts, deck.members, paid, false, anyCandidate(viewer, paid))
+        }
         members = tasteSelection(tasteCandidates(viewer, paid), tasteOpinions(viewer), if (paid) PAID_DECK else FREE_DECK, random)
         training = false
     }
     val starts = if (members.isNotEmpty()) now else Instant.EPOCH
-    if (members.isNotEmpty() || hadDeck) {
+    // Рекламный кредит сгорает, только если колода действительно выдала карточки.
+    val unlockLeft = (deck?.adUnlock ?: false) && members.isEmpty()
+    if (members.isNotEmpty() || deck != null) {
         exec(
-            """INSERT INTO public.personal_decks(account_id,catalog,premium,starts,members,refresh_at,training)
-               VALUES(?,current_schema(),?,?,?,NULL,?)
+            """INSERT INTO public.personal_decks(account_id,catalog,premium,starts,members,refresh_at,training,ad_unlock)
+               VALUES(?,current_schema(),?,?,?,NULL,?,?)
                ON CONFLICT ON CONSTRAINT personal_decks_pkey DO UPDATE
-               SET starts=excluded.starts,members=excluded.members,refresh_at=NULL,training=excluded.training""",
-            viewer, paid, Timestamp.from(starts), members.toTypedArray(), training
+               SET starts=excluded.starts,members=excluded.members,refresh_at=NULL,training=excluded.training,ad_unlock=excluded.ad_unlock""",
+            viewer, paid, Timestamp.from(starts), members.toTypedArray(), training, unlockLeft
         )
     }
-    return DeckWindow(starts, members, paid, null, training)
+    return DeckWindow(starts, members, paid, training)
+}
+
+private fun Connection.anyCandidate(viewer: Long, paid: Boolean): Boolean = read(
+    """SELECT 1 FROM films f WHERE coalesce(f.poiskkino_id,-f.id) NOT IN (
+           SELECT coalesce(chosen.poiskkino_id,-chosen.id) FROM film_library l
+           JOIN films chosen ON chosen.id=l.film_id WHERE l.account_id=?
+       ) AND EXISTS (
+           SELECT 1 FROM pack_films pf JOIN visible_film_packs p ON p.id=pf.pack_id
+           WHERE pf.film_id=f.id AND (NOT p.premium OR ?)) LIMIT 1""", viewer, paid
+) { true }.isNotEmpty()
+
+// Разблокировка следующей free-колоды после rewarded-рекламы. Идемпотентно: флаг просто взводится.
+internal fun Connection.unlockDeckReward(viewer: Long) {
+    exec(
+        "UPDATE public.personal_decks SET ad_unlock=true " +
+            "WHERE account_id=? AND catalog=current_schema() AND NOT premium AND cardinality(members)>0", viewer
+    )
 }
 
 private fun Connection.tasteCandidates(viewer: Long, paid: Boolean): List<EveningCard> = read(

@@ -42,12 +42,12 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
                            LEFT JOIN films f ON f.id=page.film_id
                            LEFT JOIN film_ratings r ON r.film_id=page.film_id AND r.account_id=? ORDER BY page.pos""",
                         Timestamp.from(window.starts), window.members.toTypedArray(), window.paid,
-                        window.refreshAt?.let { Timestamp.from(it) }, window.onboarding,
+                        null, window.onboarding,
                         openDeck, accountId, accountId, limit, offset, accountId
                     ) { r ->
                         val summary = Recommendations(
                             r.getString("state"), r.getLong("n"), r.getString("version"), emptyList(),
-                            r.getTimestamp("refresh_at")?.toInstant()?.toString(), r.getBoolean("onboarding")
+                            null, r.getBoolean("onboarding"), window.rewardAvailable
                         )
                         summary to r.getObject("id")?.let { film(r) }
                     }
@@ -61,4 +61,19 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
                 }
             }
         }
+
+    override suspend fun deckReward(accountId: Long) = withContext(Dispatchers.IO) {
+        source.connection.use { db ->
+            db.autoCommit = false
+            try {
+                db.unlockDeckReward(accountId)
+                db.commit()
+            } catch (error: Throwable) {
+                db.rollback()
+                throw error
+            } finally {
+                db.autoCommit = true
+            }
+        }
+    }
 }
