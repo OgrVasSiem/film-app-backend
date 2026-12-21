@@ -32,4 +32,5 @@ data class CardFields(
     val userRating: CommunityRating? = null,
     // Оценка текущего зрителя; заполняется только в деталях карточки.
     val viewerRating: Int? = null,
+    val personPhotos: Map<String,String> = emptyMap(),
 )

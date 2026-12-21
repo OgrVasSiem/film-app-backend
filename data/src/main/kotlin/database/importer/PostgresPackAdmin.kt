@@ -44,7 +44,7 @@ internal class PostgresPackAdmin(
                     return@use PackResult("NOT_FOUND")
                 val pending = db.prepareStatement(
                     """SELECT f.id, f.title, f.release_year,f.poiskkino_id FROM films f JOIN pack_films pf ON pf.film_id=f.id
-                       WHERE pf.pack_id=? AND ${if (metadataOnly) "f.poiskkino_id IS NOT NULL AND f.metadata_checked_at IS NULL" else "f.poiskkino_id IS NULL"} ORDER BY pf.position,f.id"""
+                       WHERE pf.pack_id=? AND ${if (metadataOnly) "f.poiskkino_id IS NOT NULL AND (f.metadata_checked_at IS NULL OR f.person_photos IS NULL)" else "f.poiskkino_id IS NULL"} ORDER BY pf.position,f.id"""
                 ).use { q ->
                     q.setLong(1, packId)
                     q.executeQuery().use { rows ->
@@ -116,6 +116,24 @@ internal class PostgresPackAdmin(
         }
     }
 
+    private fun archivePhotos(db: Connection, details: Details): String? {
+        val photos = mutableMapOf<String,kotlinx.serialization.json.JsonElement>()
+        var failed = false
+        for ((name, url) in details.personPhotos) {
+            try {
+                photos[name] = kotlinx.serialization.json.JsonPrimitive(posters.save(db,url))
+            } catch (e: IOException) {
+                failed = true
+                log.warn("Person photo pending for provider film {}",details.id)
+            } catch (e: IllegalStateException) {
+                failed = true
+            } catch (e: IllegalArgumentException) {
+                failed = true
+            }
+        }
+        return if (failed) null else kotlinx.serialization.json.JsonObject(photos).toString()
+    }
+
     private fun importFilm(db: Connection, packId: Long, film: Pending): String {
         film.external?.let { external ->
             val details = provider.details(db, external)
@@ -123,14 +141,14 @@ internal class PostgresPackAdmin(
                 """UPDATE films SET rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
                 premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),
                 countries=coalesce(?::text[],countries),age_rating=coalesce(?,age_rating),watch_online=coalesce(?::jsonb,watch_online),
-                metadata_checked_at=now()
+                person_photos=?::jsonb,metadata_checked_at=now()
                 WHERE poiskkino_id=?"""
             ).use { q ->
                 q.setObject(1, details.rating); q.setObject(2, details.votes); q.setObject(3, details.premiere)
                 q.setString(4, details.status)
                 q.setArray(5, db.textArrayOrNull(details.countries)); q.setString(6, details.ageRating)
                 q.setString(7, watchJson(details.watchOnline))
-                q.setLong(8, external); q.executeUpdate()
+                q.setString(8, archivePhotos(db, details)); q.setLong(9, external); q.executeUpdate()
             }
             return "METADATA_CHECKED"
         }
@@ -141,7 +159,7 @@ internal class PostgresPackAdmin(
                description=cached.description, duration_minutes=cached.duration_minutes,
                rating_kp=cached.rating_kp,votes_kp=cached.votes_kp,premiere_world=cached.premiere_world,provider_status=cached.provider_status,metadata_checked_at=cached.metadata_checked_at,
                countries=cached.countries,age_rating=cached.age_rating,watch_online=cached.watch_online,
-               director=cached.director, actors=cached.actors, genres=cached.genres
+               person_photos=cached.person_photos,director=cached.director, actors=cached.actors, genres=cached.genres
                FROM (SELECT * FROM films WHERE lower(trim(title))=lower(trim(?)) AND release_year=?
                      AND poiskkino_id IS NOT NULL AND poster_url LIKE '/api/posters/%'
                      ORDER BY id LIMIT 1) cached
@@ -170,7 +188,7 @@ internal class PostgresPackAdmin(
                director=coalesce(?,director),rating_kp=coalesce(?,rating_kp),votes_kp=coalesce(?,votes_kp),
                premiere_world=coalesce(?,premiere_world),provider_status=coalesce(?,provider_status),metadata_checked_at=now(),
                actors=coalesce(?::text[],actors), genres=coalesce(?::text[],genres),
-               countries=coalesce(?::text[],countries), age_rating=coalesce(?,age_rating), watch_online=coalesce(?::jsonb,watch_online)""" + guard
+               countries=coalesce(?::text[],countries), age_rating=coalesce(?,age_rating), watch_online=coalesce(?::jsonb,watch_online), person_photos=?::jsonb""" + guard
         return db.prepareStatement(sql).use { q ->
             var i = 1
             if (details != null) {
@@ -190,6 +208,7 @@ internal class PostgresPackAdmin(
                 }
                 q.setString(i++, details.ageRating)
                 q.setString(i++, watchJson(details.watchOnline))
+                q.setString(i++, archivePhotos(db, details))
             }
             q.setLong(i++, film.id)
             q.setString(i++, film.title)

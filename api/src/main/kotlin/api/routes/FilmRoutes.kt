@@ -13,6 +13,7 @@ fun Route.filmRoutes(store: FilmStore, premium: PremiumStore) = route("/api") {
     posterRoutes(store)
     packCoverRoutes(store)
     authRoutes(store)
+    jointRoutes(store)
     profileRoutes(store)
     premiumRoutes(store, premium)
 }

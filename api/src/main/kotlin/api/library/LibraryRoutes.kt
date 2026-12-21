@@ -21,6 +21,11 @@ internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
         }
         call.respond(HttpStatusCode.NoContent)
     }
+    delete("/library/joint-matches") {
+        val account = call.requireAccount(auth) ?: return@delete
+        store.clearJointMatches(account.id)
+        call.respond(HttpStatusCode.NoContent)
+    }
     delete("/library/{id}") {
         val account = call.requireAccount(auth) ?: return@delete
         store.clearStatus(account.id, call.positiveId())
@@ -29,7 +34,7 @@ internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
     put("/ratings/{id}") {
         val account = call.requireAccount(auth) ?: return@put
         val rating = call.receive<RatingRequest>().rating
-        if (rating !in 1..5) throw BadRequestException("Rating must be between 1 and 5")
+        if (rating !in 1..10) throw BadRequestException("Rating must be between 1 and 10")
         if (!store.setRating(account.id, call.positiveId(), rating)) throw NotFoundException()
         call.respond(HttpStatusCode.NoContent)
     }

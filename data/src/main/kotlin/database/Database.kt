@@ -54,6 +54,7 @@ class Database(
 
     fun migrate() {
         DatabaseMigrator(pool).migrate()
+        installCatalogMedia(pool)
     }
 
     fun checkConnection() {

@@ -40,6 +40,7 @@ import kotlinx.serialization.Serializable
     val watchOnline: List<WatchOnlineResponse>? = null,
     val userRating: CommunityRatingResponse? = null,
     val viewerRating: Int? = null,
+    val personPhotos: Map<String,String> = emptyMap(),
 )
 
 internal fun CatalogCard.response(call: ApplicationCall) = with(fields) { FilmResponse(
@@ -47,5 +48,6 @@ internal fun CatalogCard.response(call: ApplicationCall) = with(fields) { FilmRe
         call.attributes[PublicOriginKey] + path
     }, year, director, actors, durationMinutes, genres, rating?.let { RatingResponse(it.value,"KINOPOISK",it.votes) }, premiereDate, contentType,
     countries, ageRating, watchOnline.takeIf { it.isNotEmpty() }?.map { WatchOnlineResponse(it.name, it.url, it.logoUrl) },
-    userRating?.let { CommunityRatingResponse(it.value, it.votes) }, viewerRating
+    userRating?.let { CommunityRatingResponse(it.value, it.votes) }, viewerRating,
+    personPhotos.mapValues { call.attributes[PublicOriginKey] + it.value }
 ) }

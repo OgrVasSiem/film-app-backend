@@ -94,14 +94,19 @@ class AccountActivityWeekTest {
             val store = PostgresAuthStore(source)
             val session = store.start()
             assertContentEquals(emptyList(), session.account.activeDays)
+            assertEquals(0, session.account.totalDays)
 
             val today = catalogToday(source)
-            activity(source, session.account.id, today)
-            assertEquals(listOf(today.toString()), store.accountFor(session.token)?.activeDays)
+            activity(source, session.account.id, today, today.minusDays(9), today.minusDays(4))
+            val carried = store.accountFor(session.token)
+            assertEquals(listOf(today.toString()), carried?.activeDays)
+            assertEquals(3, carried?.totalDays, "суммарный счётчик учитывает и дни вне текущей серии")
 
             store.rename(session.account.id, "week_zone_rex")
             store.protect(session.account.id, "Passw0rd123")
-            assertEquals(listOf(today.toString()), store.signIn("week_zone_rex", "Passw0rd123")?.activeDays)
+            val signedIn = store.signIn("week_zone_rex", "Passw0rd123")
+            assertEquals(listOf(today.toString()), signedIn?.activeDays)
+            assertEquals(3, signedIn?.totalDays)
         }
     }
 

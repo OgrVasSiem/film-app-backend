@@ -27,7 +27,7 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
             val account = source.query(
                 """WITH created AS (
                      INSERT INTO accounts(login) VALUES (? || '_' || nextval('dinosaur_login_number'))
-                     ON CONFLICT(login) DO NOTHING RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days
+                     ON CONFLICT(login) DO NOTHING RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days,account_total_days(id) AS total_days
                    ), issued AS (
                      INSERT INTO sessions(token_hash,account_id,expires_at)
                      SELECT ?,id,'infinity'::timestamptz FROM created
@@ -40,7 +40,7 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     }
 
     override suspend fun protect(id: Long,password: String) = source.query(
-        "UPDATE accounts SET password_hash=? WHERE id=? AND password_hash IS NULL AND login_chosen RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days",
+        "UPDATE accounts SET password_hash=? WHERE id=? AND password_hash IS NULL AND login_chosen RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days,account_total_days(id) AS total_days",
         storedHash(password),id,map=::account
     ).singleOrNull()
 
@@ -49,7 +49,7 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     ) { it.getBoolean(1) }.single()
 
     override suspend fun rename(id: Long,login: String): Account? = try {
-        source.query("UPDATE accounts SET login_chosen=true, login=? WHERE id=? RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days",login,id,map=::account).singleOrNull()
+        source.query("UPDATE accounts SET login_chosen=true, login=? WHERE id=? RETURNING *,account_streak(id) AS streak_days,account_active_week(id) AS active_days,account_total_days(id) AS total_days",login,id,map=::account).singleOrNull()
     } catch (error: java.sql.SQLException) {
         if (error.sqlState != "23505") throw error
         null
@@ -66,7 +66,7 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     }
 
     override suspend fun signIn(login: String, password: String): Account? {
-        val entry = source.query("SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days FROM accounts WHERE login = ?", login) {
+        val entry = source.query("SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days,account_total_days(id) AS total_days FROM accounts WHERE login = ?", login) {
             account(it) to it.getString("password_hash")
         }.singleOrNull()
         return if (matches(password,entry?.second)) entry?.first else null
@@ -112,13 +112,13 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
         """WITH s AS MATERIALIZED (SELECT account_id FROM sessions WHERE token_hash = ? AND expires_at > now()),
            touch AS (UPDATE accounts a SET last_seen_at=now() FROM s
                      WHERE a.id=s.account_id AND a.last_seen_at < now() - interval '1 hour' RETURNING a.id)
-           SELECT a.*,account_streak(a.id) AS streak_days,account_active_week(a.id) AS active_days
+           SELECT a.*,account_streak(a.id) AS streak_days,account_active_week(a.id) AS active_days,account_total_days(a.id) AS total_days
            FROM s JOIN accounts a ON a.id = s.account_id LEFT JOIN LATERAL (SELECT 1 FROM touch) t(x) ON true""",
         tokenHash(token), map = ::account
     ).singleOrNull()
 
     override suspend fun accountById(id: Long): Account? = source.query(
-        "SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days FROM accounts WHERE id=?",
+        "SELECT *,account_streak(id) AS streak_days,account_active_week(id) AS active_days,account_total_days(id) AS total_days FROM accounts WHERE id=?",
         id, map = ::account
     ).singleOrNull()
 
@@ -140,7 +140,33 @@ internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
     @Suppress("UNCHECKED_CAST")
     private fun account(row: ResultSet) =
         Account(row.getLong("id"), row.getString("login"), row.getBoolean("premium"), row.getString("password_hash") != null, row.getInt("streak_days"), !row.getBoolean("login_chosen"),
-            (row.getArray("active_days").array as Array<String>).toList())
+            (row.getArray("active_days").array as Array<String>).toList(),if((1..row.metaData.columnCount).any { row.metaData.getColumnLabel(it)=="avatar_id" }) row.getString("avatar_id") else "dino-1",
+            if((1..row.metaData.columnCount).any { row.metaData.getColumnLabel(it)=="total_days" }) row.getInt("total_days") else 0)
+
+    override suspend fun avatar(user:Long,id:String) = source.query(
+        """SELECT mime_type,data FROM media_assets WHERE path='/api/avatars/'||? AND
+           (? LIKE 'dino-%' OR EXISTS (
+              SELECT 1 FROM accounts owner WHERE owner.avatar_id=? AND
+              (owner.id=? OR EXISTS (SELECT 1 FROM joint_rooms r
+              WHERE greatest(r.host_seen,r.guest_seen,r.last_activity)>now()-interval '24 hours'
+              AND owner.id IN (SELECT r.creator_id UNION ALL SELECT r.guest_id UNION ALL SELECT account_id FROM joint_guests WHERE room_id=r.id)
+              AND ? IN (SELECT r.creator_id UNION ALL SELECT r.guest_id UNION ALL SELECT account_id FROM joint_guests WHERE room_id=r.id)))))""",
+        id,id,id,user,user
+    ){ catalog.MediaAsset(it.getString(1),it.getBytes(2)) }.singleOrNull()
+
+    override suspend fun changeAvatar(user:Long,preset:String?,image:ByteArray?):Account? {
+        val name=if(image==null) preset?.takeIf { it.matches(Regex("dino-[1-6]")) } ?: return null
+            else "photo-"+java.util.UUID.randomUUID()
+        if(image==null) {
+            source.query("UPDATE accounts SET avatar_id=? WHERE id=? RETURNING id",name,user){true}.singleOrNull() ?: return null
+        } else {
+            val jpg=withContext(Dispatchers.IO) { database.avatarJpeg(image) } ?: return null
+            source.query("""WITH changed AS (UPDATE accounts SET avatar_id=? WHERE id=? RETURNING avatar_id)
+                INSERT INTO media_assets(path,mime_type,data) SELECT '/api/avatars/'||avatar_id,'image/jpeg',? FROM changed RETURNING path""",
+                name,user,jpg){true}.singleOrNull() ?: return null
+        }
+        return accountById(user)
+    }
 
     private fun tokenHash(token: String): String =
         encoder.encodeToString(MessageDigest.getInstance("SHA-256").digest(token.toByteArray()))

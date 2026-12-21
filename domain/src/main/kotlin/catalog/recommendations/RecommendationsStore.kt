@@ -2,7 +2,7 @@ package catalog.recommendations
 
 import catalog.film.CatalogCard
 
-data class Recommendations(val state: String, val available: Long, val version: String, val films: List<CatalogCard>, val nextRefreshAt: String? = null)
+data class Recommendations(val state: String, val available: Long, val version: String, val films: List<CatalogCard>, val nextRefreshAt: String? = null, val onboarding: Boolean = false)
 data class DailyPick(
     val film: CatalogCard?,
     val source: String,
@@ -15,5 +15,6 @@ data class DailyPick(
 
 interface RecommendationsStore {
     suspend fun dailyPick(accountId: Long, mood: String = ""): DailyPick
-    suspend fun recommendations(accountId: Long, offset: Int, limit: Int): Recommendations
+    // open=true — явное открытие учебной колоды онбординга (кнопка «подобрать»); обычный peek её не создаёт.
+    suspend fun recommendations(accountId: Long, offset: Int, limit: Int, open: Boolean = false): Recommendations
 }

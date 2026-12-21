@@ -12,8 +12,8 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.Serializable
 import api.dto.ErrorResponse
 
-@Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long)
-@Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?)
+@Serializable internal data class DeckSummary(val deckState: String, val availableCount: Long, val onboarding: Boolean, val nextRefreshAt: String?)
+@Serializable private data class Deck(val state: String, val items: List<FilmResponse>, val nextCursor: String?, val onboarding: Boolean, val nextRefreshAt: String?)
 @Serializable private data class Pick(
     val film: FilmResponse?,
     val source: String,
@@ -37,12 +37,13 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
                 ?: throw BadRequestException("Invalid cursor")
         }
         val offset = cursor?.get(2)?.toInt() ?: 0
-        val result = store.recommendations(account.id,offset,limit)
+        val open = call.request.queryParameters["open"].equals("true", true)
+        val result = store.recommendations(account.id,offset,limit,open)
         if (cursor != null && cursor[1] != result.version)
             return@get call.respond(HttpStatusCode.Conflict, ErrorResponse("DECK_CHANGED","Restart from the first page"))
         val end = offset + result.films.size
         call.respond(Deck(result.state,result.films.map { it.response(call) },
-            if (end < result.available) "${prefix}${result.version}:$end" else null))
+            if (end < result.available) "${prefix}${result.version}:$end" else null, result.onboarding, result.nextRefreshAt))
     }
     get("/recommendations/film") {
         val account = call.requireAccount(store) ?: return@get

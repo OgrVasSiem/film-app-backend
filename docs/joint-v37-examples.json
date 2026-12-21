@@ -1,0 +1,301 @@
+{
+  "join": {
+    "roomId": 123,
+    "code": "ABC234",
+    "inviteUrl": "kinozavr://join?code=ABC234",
+    "creator": false,
+    "contentType": "films",
+    "packId": null,
+    "round": 1,
+    "status": "ACTIVE",
+    "version": 2
+  },
+  "overviewEmpty": {
+    "sections": {
+      "WILL_WATCH": {
+        "totalCount": 0,
+        "items": []
+      },
+      "WONT_WATCH": {
+        "totalCount": 0,
+        "items": []
+      },
+      "WATCHED": {
+        "totalCount": 0,
+        "items": []
+      },
+      "LATER": {
+        "totalCount": 0,
+        "items": []
+      }
+    },
+    "jointMatches": []
+  },
+  "overviewAfterReLogin": {
+    "sections": {
+      "WILL_WATCH": {
+        "totalCount": 0,
+        "items": []
+      },
+      "WONT_WATCH": {
+        "totalCount": 0,
+        "items": []
+      },
+      "WATCHED": {
+        "totalCount": 0,
+        "items": []
+      },
+      "LATER": {
+        "totalCount": 0,
+        "items": []
+      }
+    },
+    "jointMatches": [
+      {
+        "id": 99,
+        "title": "Зодиак",
+        "description": "Неуловимый убийца терроризирует Сан-Франциско. Виртуозный детектив Дэвида Финчера, снятый по реальному делу",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/f0951e3d7f06a42384146425e4f4a215beddc090e294157e976b3c22e3e7c28c.jpg",
+        "year": 2007,
+        "director": "Дэвид Финчер",
+        "actors": [
+          "Джейк Джилленхол",
+          "Марк Руффало",
+          "Энтони Эдвардс",
+          "Роберт Дауни мл.",
+          "Хлоя Севиньи"
+        ],
+        "durationMinutes": 158,
+        "genres": [
+          "триллер",
+          "детектив",
+          "драма",
+          "криминал"
+        ],
+        "rating": {
+          "value": 7.331,
+          "source": "KINOPOISK",
+          "votes": 316578
+        },
+        "premiereDate": "2007-02-28",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 104,
+        "title": "Эверест",
+        "description": "Неподготовленные мечтатели готовы на все ради покорения Эвереста. Душераздирающий экшен о реальной трагедии",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/ca6d589e84fc661cf2fb6dafe240b34fb98a580bfe56103e0ab66af234c0e249.jpg",
+        "year": 2015,
+        "director": "Бальтасар Кормакур",
+        "actors": [
+          "Джейсон Кларк",
+          "Джош Бролин",
+          "Джейк Джилленхол",
+          "Сэм Уортингтон",
+          "Джон Хоукс"
+        ],
+        "durationMinutes": 121,
+        "genres": [
+          "приключения",
+          "триллер",
+          "драма",
+          "биография"
+        ],
+        "rating": {
+          "value": 7.204,
+          "source": "KINOPOISK",
+          "votes": 199695
+        },
+        "premiereDate": "2015-09-02",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 92,
+        "title": "ВАЛЛ·И",
+        "description": "Люди покинули Землю и оставили робота собирать за ними мусор. Экологический шедевр Pixar",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/2075504122f781f903db37a47288b2242d726c42331949d335ee7f2a0413ae50.jpg",
+        "year": 2008,
+        "director": "Эндрю Стэнтон",
+        "actors": [
+          "Бен Бертт",
+          "Элисса Найт",
+          "Джефф Гарлин",
+          "Фред Уиллард",
+          "Джон Ратценбергер"
+        ],
+        "durationMinutes": 98,
+        "genres": [
+          "мультфильм",
+          "фантастика",
+          "приключения",
+          "семейный"
+        ],
+        "rating": {
+          "value": 8.367,
+          "source": "KINOPOISK",
+          "votes": 751071
+        },
+        "premiereDate": "2008-06-21",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 91,
+        "title": "Начало",
+        "description": "Профессиональные воры внедряются в сон наследника огромной империи. Фантастический боевик Кристофера Нолана",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/0b1390136f1b718456a9edf83490bf1f71e3754cf199d7b64e290c10529b05b5.jpg",
+        "year": 2010,
+        "director": "Кристофер Нолан",
+        "actors": [
+          "Леонардо ДиКаприо",
+          "Джозеф Гордон-Левитт",
+          "Эллиот Пейдж",
+          "Том Харди",
+          "Кэн Ватанабэ"
+        ],
+        "durationMinutes": 148,
+        "genres": [
+          "фантастика",
+          "боевик",
+          "триллер",
+          "драма",
+          "детектив"
+        ],
+        "rating": {
+          "value": 8.672,
+          "source": "KINOPOISK",
+          "votes": 1139172
+        },
+        "premiereDate": "2010-07-08",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 94,
+        "title": "Исходный код",
+        "description": "Солдат должен вычислить террориста за 8 минут. Джейк Джилленхол в сай-фай-триллере с механикой «Дня сурка»",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/e20489b837f2e824e394f17b57e414aa61b96befe5c5b17884e20057c83e6e5c.jpg",
+        "year": 2011,
+        "director": "Дункан Джонс",
+        "actors": [
+          "Джейк Джилленхол",
+          "Мишель Монахэн",
+          "Вера Фармига",
+          "Джеффри Райт",
+          "Майкл Арден"
+        ],
+        "durationMinutes": 93,
+        "genres": [
+          "фантастика",
+          "боевик",
+          "триллер",
+          "драма"
+        ],
+        "rating": {
+          "value": 7.779,
+          "source": "KINOPOISK",
+          "votes": 586258
+        },
+        "premiereDate": "2011-03-11",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 98,
+        "title": "Области тьмы",
+        "description": "Чудодейственные таблетки выводят писателя из кризиса. Триллер о том, что сверхсила не обходится без побочек",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/baf971fa985ebb45ee25e7b0ffe38290a840e7441bb68f279a25cefb0c8bd0bb.jpg",
+        "year": 2011,
+        "director": "Нил Бёргер",
+        "actors": [
+          "Брэдли Купер",
+          "Роберт Де Ниро",
+          "Эбби Корниш",
+          "Эндрю Ховард",
+          "Анна Фрил"
+        ],
+        "durationMinutes": 105,
+        "genres": [
+          "триллер",
+          "драма",
+          "фантастика"
+        ],
+        "rating": {
+          "value": 8.037,
+          "source": "KINOPOISK",
+          "votes": 1119275
+        },
+        "premiereDate": "2011-03-08",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      },
+      {
+        "id": 95,
+        "title": "Головоломка",
+        "description": "Пять человеческих эмоций должны договориться и помочь девочке справиться с собой. «Оскар» за лучший мультфильм",
+        "posterUrl": "http://127.0.0.1:8081/api/posters/b65521162a3c4f04b7a4d18af90262b07fc5332d255c63b42445334d0e00a5fa.jpg",
+        "year": 2015,
+        "director": "Пит Доктер, Роналдо Дель Кармен",
+        "actors": [
+          "Эми Полер",
+          "Филлис Смит",
+          "Ричард Кайнд",
+          "Билл Хейдер",
+          "Льюис Блэк"
+        ],
+        "durationMinutes": 95,
+        "genres": [
+          "мультфильм",
+          "семейный",
+          "комедия",
+          "фэнтези"
+        ],
+        "rating": {
+          "value": 8.08,
+          "source": "KINOPOISK",
+          "votes": 707994
+        },
+        "premiereDate": "2015-05-18",
+        "contentType": "films",
+        "countries": [],
+        "ageRating": null,
+        "watchOnline": null,
+        "userRating": null,
+        "viewerRating": null,
+        "personPhotos": {}
+      }
+    ]
+  }
+}

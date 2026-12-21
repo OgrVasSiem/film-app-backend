@@ -8,7 +8,12 @@ enum class LibrarySort { ADDED_DESC, ADDED_ASC, YEAR_DESC, YEAR_ASC }
 data class LibraryCursor(val time: java.time.Instant,val id: Long,val year: Int? = null)
 data class LibraryEntry(val film: CatalogCard,val time: java.time.Instant)
 
+data class MatchGroup(val key:String,val names:List<String>,val filmIds:List<Long>,val kind:String)
+
 interface LibraryStore {
+    suspend fun matchGroups(accountId:Long): List<MatchGroup>
+    suspend fun clearJointMatches(accountId: Long)
+    suspend fun jointMatches(accountId: Long): List<CatalogCard>
     suspend fun overview(accountId: Long): Map<FilmStatus,LibrarySection>
     suspend fun libraryPage(accountId: Long,status: FilmStatus,cursor: LibraryCursor?,fetch: Int,genre: String?,sort: LibrarySort): List<LibraryEntry>
     suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus): Boolean

@@ -16,7 +16,8 @@ internal data class Details(
     val director: String?, val actors: List<String>, val genres: List<String>,
     val rating: Double?, val votes: Long?, val premiere: java.time.LocalDate?, val status: String?, val providerTitle: String?, val releaseYear: Int?,
     val countries: List<String> = emptyList(), val ageRating: String? = null,
-    val watchOnline: List<catalog.film.WatchOnline> = emptyList()
+    val watchOnline: List<catalog.film.WatchOnline> = emptyList(),
+    val personPhotos: Map<String,String> = emptyMap()
 )
 
 private fun JsonObject.field(name: String) = this[name]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
@@ -110,6 +111,13 @@ internal class PoiskKino(private val key: String, private val series: Boolean, r
                 ?.let { if (it.endsWith("+")) it else "$it+" },
             ((film["watchability"] as? JsonObject)?.get("online") as? JsonArray).orEmpty()
                 .map { it.jsonObject }
-                .mapNotNull { o -> o.field("name")?.let { catalog.film.WatchOnline(it, o.field("url"), o.field("logo")) } })
+                .mapNotNull { o -> o.field("name")?.let { catalog.film.WatchOnline(it, o.field("url"), o.field("logo")) } },
+            persons.filter { person ->
+                val name = person.field("name") ?: person.field("enName")
+                person.field("enProfession") == "director" || (person.field("enProfession") == "actor" && name in names("actor").take(5))
+            }.mapNotNull { p ->
+                val name = p.field("name") ?: p.field("enName") ?: return@mapNotNull null
+                p.field("photo")?.takeIf { it.startsWith("https://") }?.let { name to it }
+            }.toMap())
     }
 }

@@ -151,7 +151,7 @@
           "userRating": {
             "type": "object",
             "nullable": true,
-            "description": "Средняя пользовательская оценка (1–5) и число оценок; null, пока оценок нет.",
+            "description": "Средняя оценка пользователей от 1 до 10 и число голосов. При отсутствии голосов возвращается null.",
             "required": [
               "value",
               "votes"
@@ -159,7 +159,8 @@
             "properties": {
               "value": {
                 "type": "number",
-                "maximum": 5
+                "maximum": 10,
+                "minimum": 1
               },
               "votes": {
                 "type": "integer",
@@ -171,8 +172,16 @@
             "type": "integer",
             "nullable": true,
             "minimum": 1,
-            "maximum": 5,
+            "maximum": 10,
             "description": "Оценка текущего пользователя; возвращается во всех карточках (списки и детали)."
+          },
+          "personPhotos": {
+            "type": "object",
+            "description": "Archived person photos keyed by actor or director name",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uri"
+            }
           }
         },
         "required": [
@@ -250,6 +259,14 @@
               "$ref": "#/components/schemas/EditorItem"
             },
             "description": "Весь состав в порядке показа. Пустой массив очищает пак. Без поля items состав сохраняется."
+          },
+          "jointOnly": {
+            "type": "boolean",
+            "description": "Показывать только во вкладке Вместе"
+          },
+          "isAuthor": {
+            "description": "true — авторская, false — жанровая. По умолчанию авторская.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -277,6 +294,14 @@
               "$ref": "#/components/schemas/EditorItem"
             },
             "description": "Весь состав в порядке показа. Пустой массив очищает пак. Без поля items состав сохраняется."
+          },
+          "jointOnly": {
+            "type": "boolean",
+            "description": "Показывать только во вкладке Вместе"
+          },
+          "isAuthor": {
+            "description": "true — авторская, false — жанровая. По умолчанию авторская.",
+            "type": "boolean"
           }
         }
       },
@@ -301,6 +326,14 @@
             "type": "string"
           },
           "published": {
+            "type": "boolean"
+          },
+          "jointOnly": {
+            "type": "boolean",
+            "description": "Показывать только во вкладке Вместе"
+          },
+          "isAuthor": {
+            "description": "true — авторская, false — жанровая. По умолчанию авторская.",
             "type": "boolean"
           }
         }
@@ -380,6 +413,119 @@
             "type": "string"
           }
         }
+      },
+      "JointRoom": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "inviteUrl": {
+            "type": "string"
+          },
+          "creator": {
+            "type": "boolean"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ],
+            "default": "films"
+          },
+          "packId": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "round": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "WAITING",
+              "ACTIVE",
+              "COMPLETED"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "capacity": {
+            "type": "integer",
+            "maximum": 8,
+            "default": 2,
+            "minimum": 2
+          },
+          "mode": {
+            "enum": [
+              "SWIPES",
+              "COMPANY",
+              "LOCAL"
+            ],
+            "type": "string"
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "login": {
+            "type": "string"
+          },
+          "premium": {
+            "type": "boolean"
+          },
+          "adsEnabled": {
+            "type": "boolean"
+          },
+          "passwordProtected": {
+            "type": "boolean"
+          },
+          "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "loginChangeRequired": {
+            "type": "boolean"
+          },
+          "activeDays": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+          },
+          "avatarId": {
+            "type": "string"
+          },
+          "avatarUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "login",
+          "premium",
+          "adsEnabled",
+          "passwordProtected",
+          "totalDays", "streakDays",
+          "loginChangeRequired",
+          "activeDays"
+        ]
       }
     }
   },
@@ -422,7 +568,7 @@
                         "passwordProtected": {
                           "type": "boolean"
                         },
-                        "streakDays": {
+                        "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                           "type": "integer",
                           "minimum": 0
                         },
@@ -444,7 +590,7 @@
                         "premium",
                         "adsEnabled",
                         "passwordProtected",
-                        "streakDays",
+                        "totalDays", "streakDays",
                         "loginChangeRequired",
                         "activeDays"
                       ]
@@ -538,7 +684,7 @@
                     "passwordProtected": {
                       "type": "boolean"
                     },
-                    "streakDays": {
+                    "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -552,6 +698,12 @@
                         "format": "date"
                       },
                       "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    },
+                    "avatarId": {
+                      "type": "string"
+                    },
+                    "avatarUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -560,7 +712,7 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays",
+                    "totalDays", "streakDays",
                     "loginChangeRequired",
                     "activeDays"
                   ]
@@ -1070,7 +1222,7 @@
                         "passwordProtected": {
                           "type": "boolean"
                         },
-                        "streakDays": {
+                        "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                           "type": "integer",
                           "minimum": 0
                         },
@@ -1092,7 +1244,7 @@
                         "premium",
                         "adsEnabled",
                         "passwordProtected",
-                        "streakDays",
+                        "totalDays", "streakDays",
                         "loginChangeRequired",
                         "activeDays"
                       ]
@@ -1144,7 +1296,7 @@
                     "passwordProtected": {
                       "type": "boolean"
                     },
-                    "streakDays": {
+                    "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -1158,6 +1310,12 @@
                         "format": "date"
                       },
                       "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    },
+                    "avatarId": {
+                      "type": "string"
+                    },
+                    "avatarUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1166,7 +1324,7 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays",
+                    "totalDays", "streakDays",
                     "loginChangeRequired",
                     "activeDays"
                   ]
@@ -1238,7 +1396,7 @@
                     "passwordProtected": {
                       "type": "boolean"
                     },
-                    "streakDays": {
+                    "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -1252,6 +1410,12 @@
                         "format": "date"
                       },
                       "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    },
+                    "avatarId": {
+                      "type": "string"
+                    },
+                    "avatarUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1260,7 +1424,7 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays",
+                    "totalDays", "streakDays",
                     "loginChangeRequired",
                     "activeDays"
                   ]
@@ -1330,7 +1494,7 @@
                     "passwordProtected": {
                       "type": "boolean"
                     },
-                    "streakDays": {
+                    "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -1344,6 +1508,12 @@
                         "format": "date"
                       },
                       "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    },
+                    "avatarId": {
+                      "type": "string"
+                    },
+                    "avatarUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1352,7 +1522,7 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays",
+                    "totalDays", "streakDays",
                     "loginChangeRequired",
                     "activeDays"
                   ]
@@ -1440,7 +1610,7 @@
                     "passwordProtected": {
                       "type": "boolean"
                     },
-                    "streakDays": {
+                    "totalDays": {"type":"integer","minimum":0,"description":"Суммарное число дней активности за всё время (суммарный счётчик стрика; streakDays — текущая непрерывная серия)"}, "streakDays": {
                       "type": "integer",
                       "minimum": 0
                     },
@@ -1454,6 +1624,12 @@
                         "format": "date"
                       },
                       "description": "ISO-даты (yyyy-MM-dd) дней активности текущей недели каталога (Пн–Вс)"
+                    },
+                    "avatarId": {
+                      "type": "string"
+                    },
+                    "avatarUrl": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -1462,7 +1638,7 @@
                     "premium",
                     "adsEnabled",
                     "passwordProtected",
-                    "streakDays",
+                    "totalDays", "streakDays",
                     "loginChangeRequired",
                     "activeDays"
                   ]
@@ -1628,6 +1804,42 @@
                           "availableCount": {
                             "type": "integer",
                             "format": "int64"
+                          },
+                          "isAuthor": {
+                            "type": "boolean"
+                          },
+                          "likedByMe": {
+                            "type": "boolean"
+                          },
+                          "likesCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "totalCount": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "preview": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "integer",
+                                  "format": "int64"
+                                },
+                                "title": {
+                                  "type": "string"
+                                },
+                                "year": {
+                                  "type": "integer"
+                                },
+                                "posterUrl": {
+                                  "type": "string"
+                                }
+                              }
+                            },
+                            "maxItems": 10
                           }
                         },
                         "required": [
@@ -1644,6 +1856,7 @@
                     "recommendations": {
                       "type": "object",
                       "properties": {
+                        "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Окончание ожидания бесплатной колоды. При активном таймере по нажатию открыть Premium."},
                         "deckState": {
                           "type": "string",
                           "enum": [
@@ -1651,7 +1864,7 @@
                             "READY",
                             "EXHAUSTED"
                           ],
-                          "description": "No decisions, matching cards available, or exhausted."
+                          "description": "NEEDS_SELECTION — показывать пустой блок без постеров: у пользователя нет позитивных решений, учебная колода ещё не открыта. Только по нажатию запросить GET /api/{type}/recommendations/deck?open=true&limit=10. READY — колода доступна, EXHAUSTED — проверьте nextRefreshAt."
                         },
                         "availableCount": {
                           "type": "integer",
@@ -1659,7 +1872,7 @@
                         }
                       },
                       "required": [
-                        "deckState",
+                        "onboarding", "nextRefreshAt", "deckState",
                         "availableCount"
                       ]
                     },
@@ -1792,6 +2005,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Полный состав, включая отмеченные карточки. Начинать с первой страницы при смене режима.",
+            "name": "includeDecided",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -1938,7 +2160,7 @@
           "Catalog"
         ],
         "operationId": "getLibraryOverview",
-        "description": "Newest decision first, ties by ascending film ID.",
+        "description": "Личные папки содержат до пяти превью. jointMatches — все подтверждённые совпадения данного аккаунта и типа, включая совместные эксклюзивы. Сначала последнее совпадение, при равенстве времени по возрастанию ID. История независима от комнаты и личных решений.",
         "parameters": [],
         "responses": {
           "200": {
@@ -2010,17 +2232,79 @@
                             "totalCount",
                             "items"
                           ]
+                        },
+                        "LATER": {
+                          "type": "object",
+                          "properties": {
+                            "totalCount": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "items": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/Film"
+                              },
+                              "maxItems": 5
+                            }
+                          },
+                          "required": [
+                            "totalCount",
+                            "items"
+                          ]
                         }
                       },
                       "required": [
                         "WILL_WATCH",
+                        "WONT_WATCH",
                         "WATCHED",
-                        "WONT_WATCH"
+                        "LATER"
                       ]
+                    },
+                    "jointMatches": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Film"
+                      }
+                    },
+                    "jointGroups": {
+                      "type": "array",
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "names": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "filmIds": {
+                            "items": {
+                              "format": "int64",
+                              "type": "integer"
+                            },
+                            "type": "array"
+                          },
+                          "kind": {
+                            "enum": [
+                              "PAIR",
+                              "COMPANY",
+                              "LOCAL",
+                              "UNKNOWN"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "description": "Состав участников без владельца профиля. Карточки берутся из jointMatches по filmIds в пределах типа."
                     }
                   },
                   "required": [
-                    "sections"
+                    "sections",
+                    "jointMatches"
                   ]
                 },
                 "example": {
@@ -2036,8 +2320,14 @@
                     "WONT_WATCH": {
                       "totalCount": 0,
                       "items": []
+                    },
+                    "LATER": {
+                      "totalCount": 0,
+                      "items": []
                     }
-                  }
+                  },
+                  "jointMatches": [],
+                  "jointGroups": []
                 }
               }
             }
@@ -2045,7 +2335,12 @@
           "401": {
             "description": "Valid bearer token required"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
       },
       "parameters": [
         {
@@ -2061,6 +2356,22 @@
           }
         }
       ]
+    },
+    "/api/{type}/library/joint-matches": {
+      "delete": {
+        "tags": ["Catalog"],
+        "operationId": "clearJointMatches",
+        "summary": "Очистить «Выбрали вместе»",
+        "description": "Очищает jointMatches и jointGroups только текущего аккаунта для выбранного типа во всех компаниях. Личные решения, оценки, результаты комнат и история других участников сохраняются. Повторный вызов безопасен.",
+        "parameters": [
+          {"name": "type", "in": "path", "required": true, "schema": {"type": "string", "enum": ["films", "series"]}}
+        ],
+        "security": [{"bearer": []}],
+        "responses": {
+          "204": {"description": "Список очищен или уже был пуст"},
+          "401": {"description": "Valid bearer token required"}
+        }
+      }
     },
     "/api/{type}/library/page": {
       "get": {
@@ -2180,7 +2491,7 @@
           "Catalog"
         ],
         "operationId": "getRecommendationDeck",
-        "description": "Каждое положительное произведение даёт жанру 1/N, где N — число его уникальных жанров. G — средний суммарный вес жанров кандидата. Y — среднее 1/(1+разница лет по модулю) по известным годам положительных выборов. Если сравнимых лет нет, Y=0. score=G*(1+0.15*Y). Порядок по score DESC, затем id ASC. Персональная колода содержит только score>0. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
+        "description": "Состав колоды собирается вкусовым ранжером (общим с «Что смотрим вечером?»): мнения — WILL_WATCH/позитивный WATCHED +1, WONT_WATCH −1, LATER +0.35, оценка r (1–10, r≠6) — (r−6)×0.625; сходство карточек — жанры 0.4, режиссёр 0.3, актёры 0.2, близость года до 0.1; качество — рейтинг КП с уверенностью по числу голосов. ~20% колоды — слоты исследования (случайные лидеры качества), остальные — по вкусу с MMR-штрафом за похожесть на уже выбранные карточки. Порядок сохраняется до завершения, решения исключаются. Без положительных сигналов запрос БЕЗ open=true колоду не создаёт и возвращает NEEDS_SELECTION с onboarding=true и пустым items (клиент показывает заглушку с кнопкой); учебная колода из 10 случайных качественных карточек создаётся только по open=true. Если просто открыть и закрыть стартовую колоду, каталог по-прежнему вернёт NEEDS_SELECTION и availableCount=0. Повторное открытие вернёт те же карточки. Ожидание после завершения у бесплатных пользователей 5 минут, у Premium его нет. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
         "parameters": [
           {
             "in": "query",
@@ -2200,6 +2511,16 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "open",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "required": false,
+            "description": "true — явное открытие учебной колоды онбординга (нажатие кнопки в заглушке NEEDS_SELECTION). На пользователей с позитивными решениями не влияет."
           }
         ],
         "responses": {
@@ -2210,6 +2531,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "onboarding": {"type":"boolean","description":"Знакомство со вкусами. При NEEDS_SELECTION покажите заглушку с кнопкой и по нажатию запросите GET /api/{type}/recommendations/deck?open=true&limit=10."}, "nextRefreshAt": {"type":"string","format":"date-time","nullable":true,"description":"Окончание ожидания бесплатной колоды. При активном таймере по нажатию открыть Premium."},
                     "state": {
                       "type": "string",
                       "enum": [
@@ -2217,7 +2539,7 @@
                         "READY",
                         "EXHAUSTED"
                       ],
-                      "description": "No decisions / matching cards available / exhausted."
+                      "description": "READY при наличии карточек, EXHAUSTED при ожидании или отсутствии кандидатов."
                     },
                     "items": {
                       "type": "array",
@@ -2231,13 +2553,13 @@
                     }
                   },
                   "required": [
-                    "state",
+                    "onboarding", "nextRefreshAt", "state",
                     "items",
                     "nextCursor"
                   ]
                 },
                 "example": {
-                  "state": "NEEDS_SELECTION",
+                  "onboarding": false, "nextRefreshAt": null, "state": "EXHAUSTED",
                   "items": [],
                   "nextCursor": null
                 }
@@ -2673,7 +2995,15 @@
             "adminKey": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "jointOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Успешно",
@@ -3155,7 +3485,15 @@
             "adminKey": []
           }
         ],
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "jointOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Успешно",
@@ -3698,6 +4036,1255 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/joint/catalog": {
+      "get": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Категории, комната и лимит",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "contentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ],
+              "default": "films"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "contentType": {
+                      "type": "string",
+                      "enum": [
+                        "films",
+                        "series"
+                      ],
+                      "default": "films"
+                    },
+                    "packs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "integer",
+                            "format": "int64"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "coverUrl": {
+                            "type": "string"
+                          },
+                          "premium": {
+                            "type": "boolean"
+                          },
+                          "jointOnly": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "room": {
+                      "nullable": true,
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/JointRoom"
+                        }
+                      ]
+                    },
+                    "sessionsRemaining": {
+                      "type": "integer",
+                      "format": "int64",
+                      "nullable": true,
+                      "description": "Личный остаток пользователя. У Premium null. Для гостя не влияет на вход."
+                    },
+                    "unlimited": {
+                      "type": "boolean",
+                      "description": "В комнате зависит от Premium создателя. Вне комнаты зависит от своего Premium."
+                    },
+                    "adsEnabled": {
+                      "type": "boolean",
+                      "description": "Зависит только от личного Premium."
+                    },
+                    "dailyFreeRounds": {
+                      "example": 1,
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        }
+      }
+    },
+    "/api/joint/rooms": {
+      "post": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Создать приглашение. Без packId используется общий пул",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contentType": {
+                    "type": "string",
+                    "enum": [
+                      "films",
+                      "series"
+                    ],
+                    "default": "films"
+                  },
+                  "packId": {
+                    "type": "integer",
+                    "format": "int64",
+                    "nullable": true
+                  },
+                  "capacity": {
+                    "type": "integer",
+                    "maximum": 8,
+                    "default": 2,
+                    "minimum": 2
+                  },
+                  "localName": {
+                    "maxLength": 32,
+                    "type": "string",
+                    "description": "Имя второго игрока на одном телефоне. Для сетевой комнаты не передавать.",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointRoom"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        },
+        "description": "Онлайн-комната стартует после заполнения. localName сразу запускает круг на одном телефоне при capacity=2. Один бесплатный круг создателя в сутки, затем по одному за рекламу. Premium создателя без ограничений."
+      }
+    },
+    "/api/joint/rooms/join": {
+      "post": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Войти и начать первый круг",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "ABC234"
+                  }
+                },
+                "required": [
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointRoom"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          },
+          "404": {
+            "description": "NOT_FOUND — код отсутствует или истёк"
+          },
+          "409": {
+            "description": "SELF_JOIN, FULL, EMPTY_DECK или BUSY. При ошибке прежняя комната сохраняется."
+          },
+          "429": {
+            "description": "PARTNER_LIMIT_REACHED у создателя или RATE_LIMITED при частых запросах"
+          },
+          "403": {
+            "description": "PREMIUM_REQUIRED у создателя"
+          }
+        },
+        "description": "Вход по коду атомарно закрывает прежнюю комнату после всех проверок. Повторный вход текущего гостя не расходует круг. При первом старте списывается только круг создателя без Premium. Остаток и подписка гостя не влияют на запуск."
+      }
+    },
+    "/api/joint/rooms/{id}/state": {
+      "get": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Текущий круг и присутствие партнёра",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40
+            }
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/JointRoom"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "partner": {
+                          "type": "object",
+                          "properties": {
+                            "login": {
+                              "type": "string"
+                            },
+                            "lastSeen": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "online": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "cards": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Film"
+                          }
+                        },
+                        "decisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "filmId": {
+                                "type": "integer",
+                                "format": "int64"
+                              },
+                              "decision": {
+                                "type": "string",
+                                "enum": [
+                                  "WILL_WATCH",
+                                  "WONT_WATCH"
+                                ]
+                              },
+                              "partnerDecision": {
+                                "type": "string",
+                                "enum": [
+                                  "WILL_WATCH",
+                                  "WONT_WATCH"
+                                ]
+                              },
+                              "match": {
+                                "type": "boolean"
+                              },
+                              "answers": {
+                                "items": {
+                                  "enum": [
+                                    "WILL_WATCH",
+                                    "WONT_WATCH"
+                                  ],
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              }
+                            }
+                          }
+                        },
+                        "matches": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "nextOffset": {
+                          "type": "integer",
+                          "format": "int64",
+                          "nullable": true
+                        },
+                        "showInterstitialOnExit": {
+                          "type": "boolean"
+                        },
+                        "stats": {
+                          "type": "object",
+                          "properties": {
+                            "myYes": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "myNo": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "partnerYes": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "partnerNo": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "matches": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "yesByPlayer": {
+                              "items": {
+                                "type": "integer"
+                              },
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "players": {
+                          "items": {
+                            "properties": {
+                              "online": {
+                                "type": "boolean"
+                              },
+                              "login": {
+                                "type": "string"
+                              },
+                              "lastSeen": {
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              "me": {
+                                "type": "boolean"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "activeSeat": {
+                          "description": "Только LOCAL. 1 — владелец, 2 — гость.",
+                          "type": "integer",
+                          "maximum": 2,
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Без изменений"
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        },
+        "description": "Участникам доступна зафиксированная колода до конца круга независимо от изменения тарифа."
+      }
+    },
+    "/api/joint/rooms/{id}/matches": {
+      "get": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Карточки совпадений всех кругов комнаты",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 40
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/JointRoom"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "partner": {
+                          "type": "object",
+                          "properties": {
+                            "login": {
+                              "type": "string"
+                            },
+                            "lastSeen": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "online": {
+                              "type": "boolean"
+                            }
+                          }
+                        },
+                        "cards": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Film"
+                          }
+                        },
+                        "decisions": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "filmId": {
+                                "type": "integer",
+                                "format": "int64"
+                              },
+                              "decision": {
+                                "type": "string",
+                                "enum": [
+                                  "WILL_WATCH",
+                                  "WONT_WATCH"
+                                ]
+                              },
+                              "partnerDecision": {
+                                "type": "string",
+                                "enum": [
+                                  "WILL_WATCH",
+                                  "WONT_WATCH"
+                                ]
+                              },
+                              "match": {
+                                "type": "boolean"
+                              },
+                              "answers": {
+                                "items": {
+                                  "enum": [
+                                    "WILL_WATCH",
+                                    "WONT_WATCH"
+                                  ],
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              }
+                            }
+                          }
+                        },
+                        "matches": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "format": "int64"
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "nextOffset": {
+                          "type": "integer",
+                          "format": "int64",
+                          "nullable": true
+                        },
+                        "showInterstitialOnExit": {
+                          "type": "boolean"
+                        },
+                        "stats": {
+                          "type": "object",
+                          "properties": {
+                            "myYes": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "myNo": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "partnerYes": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "partnerNo": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "matches": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "yesByPlayer": {
+                              "items": {
+                                "type": "integer"
+                              },
+                              "type": "array"
+                            }
+                          }
+                        },
+                        "players": {
+                          "items": {
+                            "properties": {
+                              "online": {
+                                "type": "boolean"
+                              },
+                              "login": {
+                                "type": "string"
+                              },
+                              "lastSeen": {
+                                "format": "date-time",
+                                "type": "string"
+                              },
+                              "me": {
+                                "type": "boolean"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "activeSeat": {
+                          "description": "Только LOCAL. 1 — владелец, 2 — гость.",
+                          "type": "integer",
+                          "maximum": 2,
+                          "minimum": 1
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        },
+        "description": "Совпадения только этой комнаты за все круги. Постоянная личная история доступна через library/overview."
+      }
+    },
+    "/api/joint/rooms/{id}/cards/{filmId}": {
+      "put": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Зафиксировать выбор в текущем круге",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "filmId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "WILL_WATCH",
+                      "WONT_WATCH"
+                    ]
+                  },
+                  "round": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "seat": {
+                    "description": "Только LOCAL. 1 — владелец, 2 — гость.",
+                    "type": "integer",
+                    "maximum": 2,
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "decision",
+                  "round"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filmId": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "decision": {
+                      "type": "string",
+                      "enum": [
+                        "WILL_WATCH",
+                        "WONT_WATCH"
+                      ]
+                    },
+                    "partnerDecision": {
+                      "type": "string",
+                      "enum": [
+                        "WILL_WATCH",
+                        "WONT_WATCH"
+                      ]
+                    },
+                    "match": {
+                      "type": "boolean"
+                    },
+                    "answers": {
+                      "items": {
+                        "enum": [
+                          "WILL_WATCH",
+                          "WONT_WATCH"
+                        ],
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        },
+        "description": "Совпадение при единогласном WILL_WATCH. В LOCAL требуется seat. Сначала всю колоду проходит владелец, затем гость."
+      }
+    },
+    "/api/joint/rooms/{id}/new-round": {
+      "post": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Создатель начинает следующий круг после завершения",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "round": {
+                    "type": "integer",
+                    "format": "int64"
+                  }
+                },
+                "required": [
+                  "round"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JointRoom"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        },
+        "description": "Только создатель. Проверка его тарифа и паков заново. Один круг списывается только у бесплатного создателя при успешном старте. LIMIT_REACHED при исчерпании."
+      }
+    },
+    "/api/joint/rooms/{id}": {
+      "delete": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Закрыть комнату для обоих",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Комната закрыта"
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        }
+      }
+    },
+    "/api/joint/reward": {
+      "post": {
+        "tags": [
+          "Вместе"
+        ],
+        "summary": "Дополнительная сессия за просмотр рекламы",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "EXTRA_SESSION"
+                    ]
+                  },
+                  "eventId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "type",
+                  "eventId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Успешно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionsRemaining": {
+                      "type": "integer",
+                      "format": "int64"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Ошибка JSON с code и message. 400, 401, 403, 404, 409 или 429."
+          }
+        }
+      }
+    },
+    "/api/{type}/ratings/{id}": {
+      "parameters": [
+        {
+          "name": "type",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "enum": [
+              "films",
+              "series"
+            ]
+          }
+        },
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      ],
+      "put": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Поставить или изменить оценку от 1 до 10",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "rating"
+                ],
+                "properties": {
+                  "rating": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10
+                  }
+                }
+              },
+              "example": {
+                "rating": 9
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Карточка не найдена"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Удалить свою оценку",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Успешно"
+          },
+          "400": {
+            "description": "Некорректные данные"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Карточка не найдена"
+          }
+        }
+      }
+    },
+    "/api/avatars": {
+      "get": {
+        "summary": "Доступные динозавры",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "avatarId": {
+                        "type": "string"
+                      },
+                      "avatarUrl": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      }
+    },
+    "/api/avatars/{name}": {
+      "get": {
+        "summary": "Аватар владельца или участника общей комнаты",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "JPEG",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Нет доступа или изображения"
+          }
+        }
+      }
+    },
+    "/api/me/avatar": {
+      "put": {
+        "summary": "Выбрать динозавра или отправить JPEG/PNG до 65536 байт",
+        "parameters": [],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          },
+          "413": {
+            "description": "Максимальный размер 65536 байт"
+          },
+          "400": {
+            "description": "INVALID_AVATAR"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "avatarId": {
+                    "type": "string",
+                    "example": "dino-2"
+                  }
+                },
+                "required": [
+                  "avatarId"
+                ]
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/{type}/packs/{id}/like": {
+      "put": {
+        "summary": "Поставить лайк авторской подборке",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Запись не найдена"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Убрать лайк",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "OK"
+          },
+          "401": {
+            "description": "Требуется авторизация"
+          },
+          "404": {
+            "description": "Запись не найдена"
           }
         }
       }

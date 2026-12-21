@@ -6,7 +6,18 @@ import database.film.film
 import database.jdbc.query
 import javax.sql.DataSource
 
-internal class PostgresLibraryStore(private val source: DataSource) : LibraryStore {
+internal class PostgresLibraryStore(private val source: DataSource, private val type: String) : LibraryStore {
+    override suspend fun clearJointMatches(accountId: Long) {
+        source.query(
+            """WITH cleared AS (
+                   DELETE FROM public.joint_match_history WHERE account_id=? AND content_type=?
+               ), cleared_groups AS (
+                   DELETE FROM public.joint_match_groups WHERE account_id=? AND content_type=?
+               )
+               SELECT 1""", accountId, type, accountId, type
+        ) { it.getInt(1) }
+    }
+
     override suspend fun setStatus(account: Account, filmId: Long, status: FilmStatus) =
         source.query("SELECT decide_and_complete_daily_pick(?,?,?)",account.id,filmId,status.name) { it.getBoolean(1) }.single()
 
@@ -25,6 +36,29 @@ internal class PostgresLibraryStore(private val source: DataSource) : LibrarySto
     override suspend fun clearRating(accountId: Long, filmId: Long) {
         source.query("DELETE FROM film_ratings WHERE account_id=? AND film_id=? RETURNING film_id",accountId,filmId) { it.getLong(1) }
     }
+
+    override suspend fun matchGroups(accountId:Long) = source.query(
+        """SELECT md5(jsonb_build_array(g.account_id,g.partners,g.local_name)::text) group_key,
+           CASE WHEN local_name<>'' THEN 'LOCAL' WHEN cardinality(partners)=0 THEN 'UNKNOWN'
+                WHEN cardinality(partners)=1 THEN 'PAIR' ELSE 'COMPANY' END kind,
+           CASE WHEN local_name<>'' THEN ARRAY[local_name] ELSE ARRAY(
+               SELECT coalesce(a.login,'Удалённый профиль') FROM unnest(g.partners) x(pid)
+               LEFT JOIN public.accounts a ON a.id=x.pid ORDER BY pid) END names,
+           array_agg(g.film_id ORDER BY g.matched_at DESC,g.film_id) ids
+           FROM public.joint_match_groups g JOIN films f ON f.id=g.film_id AND f.content_type=g.content_type
+           WHERE g.account_id=? GROUP BY g.account_id,g.partners,g.local_name
+           ORDER BY max(g.matched_at) DESC,group_key""",accountId
+    ) { r -> MatchGroup(r.getString("group_key"),(r.getArray("names").array as Array<*>).map { it.toString() },
+            (r.getArray("ids").array as Array<*>).map { it as Long },r.getString("kind")) }
+
+    override suspend fun jointMatches(accountId: Long) = source.query(
+        """SELECT f.*,r.rating AS viewer_rating
+           FROM public.joint_match_history h
+           JOIN films f ON f.id=h.film_id AND f.content_type=h.content_type
+           LEFT JOIN film_ratings r ON r.account_id=h.account_id AND r.film_id=h.film_id
+           WHERE h.account_id=?
+           ORDER BY h.matched_at DESC,h.film_id""", accountId, map=::film
+    )
 
     override suspend fun overview(accountId: Long): Map<FilmStatus, LibrarySection> {
         val rows = source.query(

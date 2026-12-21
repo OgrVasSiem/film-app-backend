@@ -17,12 +17,12 @@ import kotlinx.coroutines.withContext
 import javax.sql.DataSource
 
 internal class PostgresFilmStore(private val source: DataSource, type: String = "films") :
-    FilmStore,
+    FilmStore, catalog.JointStore by PostgresJointStore(source),
     SystemStore by PostgresPeriods(source = source, type = type),
     RecommendationsStore by PostgresRecommendations(source = source),
     AuthStore by PostgresAuthStore(source = source),
     PackStore by PostgresPackStore(source = source),
-    LibraryStore by PostgresLibraryStore(source = source) {
+    LibraryStore by PostgresLibraryStore(source = source, type = type) {
 
     override suspend fun media(paths: List<String>): Map<String, MediaAsset> = withContext(Dispatchers.IO) {
         source.connection.use { connection ->

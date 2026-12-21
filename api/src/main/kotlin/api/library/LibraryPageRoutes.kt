@@ -13,7 +13,8 @@ import kotlinx.serialization.Serializable
 import java.time.Instant
 
 @Serializable private data class Section(val totalCount: Long,val items: List<FilmResponse>)
-@Serializable private data class Overview(val sections: Map<String,Section>)
+@Serializable private data class Group(val key:String,val names:List<String>,val filmIds:List<Long>,val kind:String)
+@Serializable private data class Overview(val sections: Map<String,Section>, val jointMatches: List<FilmResponse>, val jointGroups:List<Group>)
 @Serializable private data class Page(val items: List<FilmResponse>,val nextCursor: String?)
 
 internal fun Route.libraryPageRoutes(store: FilmStore, prefix: String = "") {
@@ -22,7 +23,9 @@ internal fun Route.libraryPageRoutes(store: FilmStore, prefix: String = "") {
         val sections = store.overview(user.id).map { (status,s) ->
             status.name to Section(s.totalCount,s.films.map { it.response(call) })
         }.toMap()
-        call.respond(Overview(sections))
+        val matches = store.jointMatches(user.id).map { it.response(call) }
+        val groups=store.matchGroups(user.id).map { Group(it.key,it.names,it.filmIds,it.kind) }
+        call.respond(Overview(sections, matches, groups))
     }
     get("/library/page") {
         val user = call.requireAccount(store) ?: return@get

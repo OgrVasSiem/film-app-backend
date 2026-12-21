@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
 @Serializable private data class Item(val id:Long?=null,val title:String?=null,val year:Int?=null)
-@Serializable private data class Form(val title:String?=null,val description:String?=null,val premium:Boolean?=null,val coverFile:String?=null,val items:List<Item>?=null)
+@Serializable private data class Form(val title:String?=null,val description:String?=null,val premium:Boolean?=null,val coverFile:String?=null,val items:List<Item>?=null,val jointOnly:Boolean?=null,val isAuthor:Boolean?=null)
 @Serializable private data class Assignment(val packId:Long)
 
 private suspend fun ApplicationCall.editor(secret:String,action:suspend ()->Unit) {
@@ -32,7 +32,7 @@ private suspend fun ApplicationCall.save(store:PackEditor,id:Long?) {
             it.id==null && (it.title.isNullOrBlank() || it.year==null || it.year !in 1..9999)) throw EditorInput("Use id or title and year")
         DraftItem(it.id,it.title,it.year)
     }
-    val result=store.saveDraft(id,DraftChanges(f.title?.trim(),f.description,f.premium,f.coverFile,items)) ?: throw NotFoundException()
+    val result=store.saveDraft(id,DraftChanges(f.title?.trim(),f.description,f.premium,f.coverFile,items,f.jointOnly,f.isAuthor)) ?: throw NotFoundException()
     respondText(result,ContentType.Application.Json,if(id==null) HttpStatusCode.Created else HttpStatusCode.OK)
 }
 private fun ApplicationCall.slot():Pair<String,LocalDate>{
@@ -44,7 +44,7 @@ private fun ApplicationCall.slot():Pair<String,LocalDate>{
 internal fun Route.editorRoutes(store:PackEditor,secret:String,path:String){
     if(path=="/admin/packs") get("/admin/pack-covers"){call.editor(secret){call.respondText(store.coverNames(),ContentType.Application.Json)}}
     route(path){
-        get { call.editor(secret){call.respondText(store.editorPacks(),ContentType.Application.Json)} }
+        get { call.editor(secret){call.respondText(store.editorPacks(call.request.queryParameters["jointOnly"]?.let { it.toBooleanStrictOrNull() ?: throw EditorInput("Invalid jointOnly") }),ContentType.Application.Json)} }
         post { call.editor(secret){call.save(store,null)} }
         get("/{id}") { call.editor(secret){call.respondText(store.editorPack(call.positiveId()) ?: throw NotFoundException(),ContentType.Application.Json)} }
         delete("/{id}"){call.editor(secret){if(!store.deletePack(call.positiveId())) throw NotFoundException();call.respond(HttpStatusCode.NoContent)}}

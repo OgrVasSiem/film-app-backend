@@ -10,6 +10,8 @@ import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 import java.util.HexFormat
 
+@Serializable internal data class CardPreview(val id:Long,val title:String,val posterUrl:String,val year:Int)
+
 @Serializable
 internal data class PackResponse(
     val id: Long,
@@ -19,6 +21,7 @@ internal data class PackResponse(
     val locked: Boolean,
     val coverUrl: String,
     val isCompleted: Boolean,
+    val isAuthor:Boolean,val likesCount:Long,val likedByMe:Boolean,val totalCount:Long,val preview:List<CardPreview>,
     val availableCount: Long
 )
 
@@ -31,6 +34,8 @@ internal fun FilmPack.response(hasPremium: Boolean) =
         locked = premium && !hasPremium,
         coverUrl = "/api/pack-covers/$coverFile",
         isCompleted = isCompleted,
+        isAuthor=isAuthor,likesCount=likesCount,likedByMe=likedByMe,totalCount=totalCount,
+        preview=preview.map { CardPreview(it.id,it.title,it.posterUrl,it.year) },
         availableCount = if (premium && !hasPremium) {
             0
         } else {

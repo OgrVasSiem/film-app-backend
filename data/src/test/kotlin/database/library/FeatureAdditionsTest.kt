@@ -68,9 +68,9 @@ class FeatureAdditionsTest {
         assertEquals(filmIds[0], overview.getValue(FilmStatus.LATER).films.single().id)
         assertEquals(0, overview.getValue(FilmStatus.WILL_WATCH).totalCount)
 
-        // LATER считается решением (не NEEDS_SELECTION), но позитивным сигналом не является → EXHAUSTED.
+        // Without positive signals the catalog offers training, excluding deferred cards.
         val rec = store.recommendations(account.id, 0, 0)
-        assertEquals("EXHAUSTED", rec.state)
+        assertEquals("NEEDS_SELECTION", rec.state)
 
         assertTrue(store.setStatus(account, filmIds[1], FilmStatus.WILL_WATCH))
         val deck = store.recommendations(account.id, 0, 0)

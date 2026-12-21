@@ -6,7 +6,7 @@ import catalog.packs.PackStore
 import catalog.recommendations.RecommendationsStore
 import catalog.recommendations.SystemStore
 
-interface FilmStore : SystemStore, RecommendationsStore, AuthStore, PackStore, LibraryStore {
+interface FilmStore : JointStore, SystemStore, RecommendationsStore, AuthStore, PackStore, LibraryStore {
     suspend fun media(paths: List<String>): Map<String, MediaAsset>
     suspend fun sectionOrder(contentType: String): Map<String, Int>
     suspend fun setSectionOrder(contentType: String, keys: List<String>)

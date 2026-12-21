@@ -23,6 +23,9 @@ internal fun film(row: ResultSet) =
         userRating = row.getObject("user_rating_avg", Double::class.javaObjectType)
             ?.let { CommunityRating(it, row.getLong("user_rating_count")) },
         viewerRating = viewerRating(row),
+        personPhotos = row.getString("person_photos")?.let { raw ->
+            Json.parseToJsonElement(raw).jsonObject.mapValues { it.value.jsonPrimitive.content }
+        }.orEmpty(),
     ).let { if (row.getString("content_type") == "series") Series(it) else Film(it) }
 
 // Колонка есть только в detail-запросе; в списках карточек оценка зрителя не выдаётся.

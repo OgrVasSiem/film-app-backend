@@ -10,8 +10,10 @@ interface PackStore {
         packId: Long,
         accountId: Long,
         cursor: FilmCursor?,
-        fetch: Int
+        fetch: Int,
+        includeDecided:Boolean=false
     ): List<PositionedFilm>
+    suspend fun likePack(id:Long, accountId:Long, like:Boolean):Boolean
     suspend fun packs(accountId: Long): List<FilmPack>
     suspend fun pack(id: Long, accountId: Long): FilmPack?
 }
