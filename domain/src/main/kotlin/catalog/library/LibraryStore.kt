@@ -12,6 +12,7 @@ data class MatchGroup(val key:String,val names:List<String>,val filmIds:List<Lon
 
 interface LibraryStore {
     suspend fun matchGroups(accountId:Long): List<MatchGroup>
+    suspend fun removeJointMatch(accountId: Long, filmId: Long, groupKey: String?)
     suspend fun clearJointMatches(accountId: Long)
     suspend fun jointMatches(accountId: Long): List<CatalogCard>
     suspend fun overview(accountId: Long): Map<FilmStatus,LibrarySection>

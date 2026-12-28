@@ -21,8 +21,21 @@ internal fun Route.libraryRoutes(store: LibraryStore, auth: AuthStore) {
         }
         call.respond(HttpStatusCode.NoContent)
     }
+    delete("/library/joint-matches/{id}") {
+        val account = call.requireAccount(auth) ?: return@delete
+        val params = call.request.queryParameters
+        val key = when {
+            params.names() == setOf("allGroups") && params.getAll("allGroups") == listOf("true") -> null
+            params.names() == setOf("groupKey") -> params.getAll("groupKey")?.singleOrNull()
+                ?.takeIf { it.matches(Regex("[0-9a-f]{32}")) } ?: throw BadRequestException("Invalid groupKey")
+            else -> throw BadRequestException("Specify one groupKey or allGroups=true")
+        }
+        store.removeJointMatch(account.id, call.positiveId(), key)
+        call.respond(HttpStatusCode.NoContent)
+    }
     delete("/library/joint-matches") {
         val account = call.requireAccount(auth) ?: return@delete
+        if (call.request.queryParameters.names().isNotEmpty()) throw BadRequestException("Unexpected parameters")
         store.clearJointMatches(account.id)
         call.respond(HttpStatusCode.NoContent)
     }

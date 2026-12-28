@@ -35,8 +35,8 @@ class CatalogMediaTest {
                     db.createStatement().execute("""INSERT INTO media_assets(path,mime_type,data)
                         SELECT '$poster','image/jpeg',data FROM media_assets WHERE path='/api/avatars/dino-4' ON CONFLICT DO NOTHING;
                         INSERT INTO media_assets(path,mime_type,data) VALUES('/api/pack-covers/example.jpg','image/jpeg','x') ON CONFLICT DO NOTHING;
-                        INSERT INTO $schema.films(title,release_year,description,poster_url,genres)
-                        SELECT 'Cat '||n,2021,'example','$poster','{комедия}' FROM generate_series(1,12) n;
+                        INSERT INTO $schema.films(id,title,release_year,description,poster_url,genres) OVERRIDING SYSTEM VALUE
+                        SELECT 90000+n, 'Cat '||n,2021,'example','$poster','{комедия}' FROM generate_series(1,12) n;
                         INSERT INTO $schema.film_packs(title,description,is_published,premium,cover_file)
                         VALUES('First','',true,false,'example.jpg'),('Second','',true,false,'example.jpg');
                         INSERT INTO $schema.pack_films(pack_id,film_id,position)
@@ -63,6 +63,34 @@ class CatalogMediaTest {
                 assertTrue(store.setStatus(a,first.film.id,FilmStatus.WATCHED))
                 assertEquals(11,store.filmPage(pack.id,a.id,null,30).size)
                 assertEquals(12,store.filmPage(pack.id,a.id,null,30,true).size)
+                HikariDataSource(HikariConfig().apply {
+                    jdbcUrl=pg.jdbcUrl
+                    username=pg.username
+                    password=pg.password
+                    connectionInitSql="SET search_path TO series,public"
+                }).use { seriesPool ->
+                    val tv=PostgresFilmStore(seriesPool,"series")
+                    val id=first.film.id
+                    val duplicate=store.filmPage(genre.id,a.id,null,1).single().film.id
+                    pool.connection.use { db -> db.createStatement().execute(
+                        "UPDATE films SET poiskkino_id=654321 WHERE id IN ($id,$duplicate)") }
+                    val original=store.catalogVersion(b.id,false)
+                    for (status in FilmStatus.entries) {
+                        assertTrue(store.setStatus(a,id,status))
+                        assertEquals(status.name,store.detail(a.id,duplicate)!!.fields.viewerStatus)
+                        assertEquals(null,tv.detail(a.id,id)!!.fields.viewerStatus)
+                        assertEquals(null,store.detail(b.id,id)!!.fields.viewerStatus)
+                        assertTrue(store.pack(genre.id,a.id)!!.preview.none { it.id==id || it.id==duplicate })
+                        assertEquals(10,store.filmPage(genre.id,a.id,null,30,true).size)
+                        assertNotEquals(original,store.catalogVersion(a.id,false))
+                    }
+                    val head=store.filmPage(genre.id,a.id,null,3)
+                    val tail=store.filmPage(genre.id,a.id,catalog.packs.FilmCursor(head.last().position,head.last().film.id),30)
+                    assertEquals(10,(head+tail).distinctBy { it.film.id }.size)
+                    for(item in head+tail) assertTrue(store.setStatus(a,item.film.id,FilmStatus.LATER))
+                    assertTrue(store.pack(genre.id,a.id)!!.preview.isEmpty())
+                assertTrue(store.filmPage(genre.id,a.id,null,1).isEmpty())
+                }
             }
         }
     }

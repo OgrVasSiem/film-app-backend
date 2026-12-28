@@ -22,19 +22,12 @@ internal fun film(row: ResultSet) =
         watchOnline = watchList(row.getString("watch_online")),
         userRating = row.getObject("user_rating_avg", Double::class.javaObjectType)
             ?.let { CommunityRating(it, row.getLong("user_rating_count")) },
-        viewerRating = viewerRating(row),
+        viewerRating = row.getObject("viewer_rating", Int::class.javaObjectType),
+        viewerStatus = row.getString("viewer_status"),
         personPhotos = row.getString("person_photos")?.let { raw ->
             Json.parseToJsonElement(raw).jsonObject.mapValues { it.value.jsonPrimitive.content }
         }.orEmpty(),
     ).let { if (row.getString("content_type") == "series") Series(it) else Film(it) }
-
-// Колонка есть только в detail-запросе; в списках карточек оценка зрителя не выдаётся.
-private fun viewerRating(row: ResultSet): Int? = try {
-    row.findColumn("viewer_rating")
-    row.getObject("viewer_rating", Int::class.javaObjectType)
-} catch (error: java.sql.SQLException) {
-    null
-}
 
 private fun textList(row: ResultSet, column: String): List<String> {
     val values = row.getArray(column)

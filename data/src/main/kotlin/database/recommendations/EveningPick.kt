@@ -85,7 +85,7 @@ internal suspend fun DataSource.eveningPick(viewer: Long, mood: String): DailyPi
                 if (claimed.isNotEmpty()) db.generate(viewer,day)
             }
             val refresh = day.plusDays(1).atStartOfDay(PeriodWindow.zone).toInstant().toString()
-            val result = db.read("""SELECT d.source,d.completed,f.*,b.title because_title,r.rating viewer_rating
+            val result = db.read("""SELECT d.source,d.completed,f.*,viewer_status(d.account_id,f.id,f.poiskkino_id) AS viewer_status,b.title because_title,r.rating viewer_rating
                 FROM daily_recommendations d LEFT JOIN films f ON f.id=d.film_id
                 LEFT JOIN films b ON b.id=d.because_film_id
                 LEFT JOIN film_ratings r ON r.account_id=d.account_id AND r.film_id=d.film_id

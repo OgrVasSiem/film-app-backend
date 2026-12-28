@@ -18,5 +18,5 @@ interface RecommendationsStore {
     // open=true — явное открытие учебной колоды онбординга (кнопка «подобрать»); обычный peek её не создаёт.
     suspend fun recommendations(accountId: Long, offset: Int, limit: Int, open: Boolean = false): Recommendations
     // Разблокировать следующую free-колоду после показа rewarded-рекламы.
-    suspend fun deckReward(accountId: Long)
+    suspend fun deckReward(accountId: Long, eventId: java.util.UUID)
 }

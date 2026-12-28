@@ -18,6 +18,388 @@
       }
     },
     "schemas": {
+      "TimelineState": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "PLAYING",
+              "CORRECT",
+              "WRONG",
+              "FINISHED",
+              "EXHAUSTED"
+            ]
+          },
+          "roundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "timeline": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "posterUrl": {
+                  "type": "string"
+                },
+                "year": {
+                  "type": "integer",
+                  "nullable": true
+                }
+              }
+            }
+          },
+          "movie": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "posterUrl": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer",
+                "nullable": true
+              }
+            },
+            "nullable": true
+          },
+          "selectedGap": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "correctGap": {
+            "type": "integer",
+            "minimum": 0,
+            "nullable": true
+          },
+          "mistakes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "livesLeft": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "bestScore": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "hintsState": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "PLAYING",
+              "CORRECT",
+              "WRONG",
+              "TIMEOUT"
+            ]
+          },
+          "roundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "questionType": {
+            "type": "string",
+            "nullable": true
+          },
+          "prompt": {
+            "type": "string",
+            "nullable": true
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4
+          },
+          "stage": {
+            "type": "integer"
+          },
+          "remainingMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "correctIndex": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3
+          },
+          "selectedIndex": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 3
+          },
+          "earned": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bestScore": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "HigherLowerGame": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "PLAYING",
+              "CORRECT",
+              "WRONG",
+              "FINISHED"
+            ]
+          },
+          "roundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "first": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer",
+                "nullable": true
+              },
+              "posterUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "rating": {
+                "type": "number",
+                "format": "double",
+                "nullable": true,
+                "description": "Рейтинг Кинопоиска до десятых, скрыт у второго фильма до ответа."
+              }
+            },
+            "required": [
+              "title",
+              "year",
+              "posterUrl",
+              "rating"
+            ],
+            "nullable": true
+          },
+          "second": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "year": {
+                "type": "integer",
+                "nullable": true
+              },
+              "posterUrl": {
+                "type": "string",
+                "format": "uri"
+              },
+              "rating": {
+                "type": "number",
+                "format": "double",
+                "nullable": true,
+                "description": "Рейтинг Кинопоиска до десятых, скрыт у второго фильма до ответа."
+              }
+            },
+            "required": [
+              "title",
+              "year",
+              "posterUrl",
+              "rating"
+            ],
+            "nullable": true
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "HIGHER",
+              "LOWER",
+              null
+            ],
+            "nullable": true
+          },
+          "correctChoice": {
+            "type": "string",
+            "enum": [
+              "HIGHER",
+              "LOWER",
+              null
+            ],
+            "nullable": true
+          },
+          "score": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "bestScore": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "lives": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Осталось жизней. Неверный ответ отнимает одну; при нуле state=FINISHED."
+          }
+        },
+        "required": [
+          "state",
+          "roundId",
+          "first",
+          "second",
+          "choice",
+          "correctChoice",
+          "score",
+          "bestScore",
+          "lives"
+        ]
+      },
+      "PosterGame": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "IDLE",
+              "PLAYING",
+              "CORRECT",
+              "WRONG",
+              "TIMEOUT",
+              "VOID"
+            ]
+          },
+          "roundId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 4
+          },
+          "posterBase64": {
+            "type": "string",
+            "format": "byte",
+            "nullable": true,
+            "description": "JPEG без префикса data:. Во время игры только текущая степень размытия."
+          },
+          "stage": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "remainingMs": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64",
+            "maximum": 15000
+          },
+          "points": {
+            "type": "integer",
+            "minimum": 0,
+            "enum": [
+              0,
+              20,
+              40,
+              60,
+              80,
+              100
+            ]
+          },
+          "correctIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "nullable": true
+          },
+          "selectedIndex": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "nullable": true
+          },
+          "earned": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "bestScore": {
+            "type": "integer",
+            "minimum": 0,
+            "format": "int64"
+          },
+          "solved": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "state",
+          "roundId",
+          "choices",
+          "posterBase64",
+          "stage",
+          "remainingMs",
+          "points",
+          "correctIndex",
+          "selectedIndex",
+          "earned",
+          "score",
+          "bestScore",
+          "solved"
+        ]
+      },
       "SectionKey": {
         "type": "string",
         "enum": [
@@ -168,6 +550,7 @@
               }
             }
           },
+          "viewerStatus": {"type":"string","nullable":true,"enum":["WILL_WATCH","WONT_WATCH","WATCHED","LATER",null],"description":"Личное решение текущего аккаунта, независимо от оценки и голосов в комнате. В жанровом preview всегда null."},
           "viewerRating": {
             "type": "integer",
             "nullable": true,
@@ -201,7 +584,7 @@
           "ageRating",
           "watchOnline",
           "userRating",
-          "viewerRating"
+          "viewerRating", "viewerStatus"
         ]
       },
       "EditorItem": {
@@ -535,6 +918,622 @@
     }
   ],
   "paths": {
+    "/api/games/timeline": {
+      "get": {
+        "tags": [
+          "Игра · Лента времени"
+        ],
+        "operationId": "timelineRead",
+        "summary": "Получить ленту и рекорд без запуска",
+        "description": "В PLAYING год movie скрыт. gapIndex — количество фильмов слева. После ответа timeline уже содержит фильм на верном месте. FINISHED — три ошибки, EXHAUSTED — все годы пройдены. Для новой партии передать previousRoundId последнего раунда.",
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или INVALID_GAP"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/timeline/next": {
+      "post": {
+        "parameters": [
+          {
+            "name": "restart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true — новая партия с сохранением рекорда. Нужен актуальный previousRoundId, иначе 409 STALE_ROUND. При первом запуске отправьте {} без флага. Для продолжения пропустите флаг или укажите false."
+          }
+        ],
+        "tags": [
+          "Игра · Лента времени"
+        ],
+        "operationId": "timelineNext",
+        "summary": "Начать с {} или продолжить с previousRoundId",
+        "description": "В PLAYING год movie скрыт. gapIndex — количество фильмов слева. После ответа timeline уже содержит фильм на верном месте. FINISHED — три ошибки, EXHAUSTED — все годы пройдены. Для новой партии передать previousRoundId последнего раунда.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "previousRoundId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                },
+                "example": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или INVALID_GAP"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/timeline/answer": {
+      "post": {
+        "tags": [
+          "Игра · Лента времени"
+        ],
+        "operationId": "timelineAnswer",
+        "summary": "Выбрать место от 0 до длины ленты включительно",
+        "description": "В PLAYING год movie скрыт. gapIndex — количество фильмов слева. После ответа timeline уже содержит фильм на верном месте. FINISHED — три ошибки, EXHAUSTED — все годы пройдены. Для новой партии передать previousRoundId последнего раунда.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "roundId",
+                  "gapIndex"
+                ],
+                "properties": {
+                  "roundId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "gapIndex": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос или INVALID_GAP"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/hints": {
+      "get": {
+        "tags": [
+          "Игра · Подсказки"
+        ],
+        "operationId": "hintsRead",
+        "summary": "Состояние без запуска",
+        "description": "30 секунд на вопрос, 5 этапов по 6 секунд, 100/80/60/40/20 очков, 4 варианта. WRONG или TIMEOUT завершает партию. GET на границах этапов открывает подсказки.",
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hintsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/hints/next": {
+      "post": {
+        "parameters": [
+          {
+            "name": "restart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true — новая партия с сохранением рекорда. Нужен актуальный previousRoundId, иначе 409 STALE_ROUND. При первом запуске отправьте {} без флага. Для продолжения пропустите флаг или укажите false."
+          }
+        ],
+        "tags": [
+          "Игра · Подсказки"
+        ],
+        "operationId": "hintsNext",
+        "summary": "Начать с {} или продолжить с previousRoundId",
+        "description": "30 секунд на вопрос, 5 этапов по 6 секунд, 100/80/60/40/20 очков, 4 варианта. WRONG или TIMEOUT завершает партию. GET на границах этапов открывает подсказки.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "previousRoundId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                },
+                "example": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hintsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/hints/answer": {
+      "post": {
+        "tags": [
+          "Игра · Подсказки"
+        ],
+        "operationId": "hintsAnswer",
+        "summary": "Ответить один раз, индекс с нуля",
+        "description": "30 секунд на вопрос, 5 этапов по 6 секунд, 100/80/60/40/20 очков, 4 варианта. WRONG или TIMEOUT завершает партию. GET на границах этапов открывает подсказки.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "roundId",
+                  "choiceIndex"
+                ],
+                "properties": {
+                  "roundId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "choiceIndex": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hintsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/higher-lower": {
+      "get": {
+        "tags": [
+          "Игра · Что выше?"
+        ],
+        "operationId": "getHigherLower",
+        "description": "Текущая пара, оставшиеся жизни и личный рекорд. Чтение не начинает партию.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние игры",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HigherLowerGame"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED"
+          }
+        }
+      }
+    },
+    "/api/games/higher-lower/next": {
+      "post": {
+        "parameters": [
+          {
+            "name": "restart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true — новая партия с сохранением рекорда. Нужен актуальный previousRoundId, иначе 409 STALE_ROUND. При первом запуске отправьте {} без флага. Для продолжения пропустите флаг или укажите false."
+          }
+        ],
+        "tags": [
+          "Игра · Что выше?"
+        ],
+        "operationId": "nextHigherLower",
+        "description": "Первый запуск с {}. После CORRECT передайте previousRoundId для продолжения с тем же счётом, после WRONG — для следующей пары. После FINISHED (0 жизней) начнётся новая партия с 3 жизнями и счётом 0. Активную пару пропустить нельзя.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние игры",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HigherLowerGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "UNAUTHORIZED"
+          },
+          "409": {
+            "description": "STALE_ROUND — прочитайте состояние. NOT_ENOUGH_MOVIES — нет пары с разными рейтингами."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "previousRoundId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/games/higher-lower/answer": {
+      "post": {
+        "tags": [
+          "Игра · Что выше?"
+        ],
+        "operationId": "answerHigherLower",
+        "description": "HIGHER означает, что второй рейтинг выше первого. LOWER — ниже. За верный ответ +1 очко, неверный отнимает одну из 3 жизней; при нуле жизней state=FINISHED. Повторный ответ не меняет результат.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние игры",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HigherLowerGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "UNAUTHORIZED"
+          },
+          "409": {
+            "description": "STALE_ROUND — прочитайте состояние. NOT_ENOUGH_MOVIES — нет пары с разными рейтингами."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roundId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "choice": {
+                    "type": "string",
+                    "enum": [
+                      "HIGHER",
+                      "LOWER"
+                    ]
+                  }
+                },
+                "required": [
+                  "roundId",
+                  "choice"
+                ]
+              },
+              "example": {
+                "roundId": "776d8658-76bf-44bb-8712-f36ef4e46326",
+                "choice": "HIGHER"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/poster": {
+      "get": {
+        "tags": [
+          "Игра · Угадай фильм"
+        ],
+        "operationId": "posterGame",
+        "summary": "Состояние игры и рекорд",
+        "description": "GET не запускает игру. При PLAYING обновлять после каждой границы в 3000 мс. Через 15000 мс TIMEOUT. До ответа correctIndex=null. После ответа stage=0 и постер без размытия.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosterGame"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Требуется Bearer"
+          }
+        }
+      }
+    },
+    "/api/games/poster/next": {
+      "post": {
+        "parameters": [
+          {
+            "name": "restart",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "true — новая партия с сохранением рекорда. Нужен актуальный previousRoundId, иначе 409 STALE_ROUND. При первом запуске отправьте {} без флага. Для продолжения пропустите флаг или укажите false."
+          }
+        ],
+        "tags": [
+          "Игра · Угадай фильм"
+        ],
+        "operationId": "nextPoster",
+        "summary": "Начать или продолжить",
+        "description": "Впервые отправьте {}. После результата передайте previousRoundId последнего раунда. CORRECT и VOID продолжают партию, WRONG и TIMEOUT начинают новую. Активный раунд не сбрасывается.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosterGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "Требуется Bearer"
+          },
+          "409": {
+            "description": "STALE_ROUND — обновить состояние через GET. NOT_ENOUGH_MOVIES — недостаточно доступных фильмов."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "previousRoundId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  }
+                }
+              },
+              "example": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/games/poster/answer": {
+      "post": {
+        "tags": [
+          "Игра · Угадай фильм"
+        ],
+        "operationId": "answerPoster",
+        "summary": "Выбрать название",
+        "description": "Нумерация с нуля. Первый ответ окончательный. Очки по серверному времени 100/80/60/40/20. Неверный ответ завершает партию.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosterGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "BAD_REQUEST"
+          },
+          "401": {
+            "description": "Требуется Bearer"
+          },
+          "409": {
+            "description": "STALE_ROUND — обновить состояние через GET. NOT_ENOUGH_MOVIES — недостаточно доступных фильмов."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roundId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "choiceIndex": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3
+                  }
+                },
+                "required": [
+                  "roundId",
+                  "choiceIndex"
+                ]
+              },
+              "example": {
+                "roundId": "776d8658-76bf-44bb-8712-f36ef4e46326",
+                "choiceIndex": 1
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "summary": "Вход",
@@ -655,6 +1654,537 @@
             "bearer": []
           }
         ]
+      }
+    },
+    "/api/me/streak": {
+      "get": {
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "getStreak",
+        "description": "Общая серия. activeDays и totalDays профиля отражают реальные дни. restoredDays — восстановленные дни этой недели с понедельника. Вчера можно восстановить до ближайшей местной полуночи, даже после сегодняшнего выбора. Иначе lostStreakDays=0 и missedDate, expiresAt, method равны null.",
+        "responses": {
+          "200": {
+            "description": "Текущее состояние",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "today": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "timeZone": {
+                      "type": "string"
+                    },
+                    "streakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "activeToday": {
+                      "type": "boolean"
+                    },
+                    "activeDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "restoredDays": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date"
+                      }
+                    },
+                    "lostStreakDays": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "canRestore": {
+                      "type": "boolean"
+                    },
+                    "missedDate": {
+                      "type": "string",
+                      "format": "date",
+                      "nullable": true
+                    },
+                    "expiresAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "nullable": true
+                    },
+                    "method": {
+                      "type": "string",
+                      "enum": [
+                        "REWARDED",
+                        null
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "today",
+                    "timeZone",
+                    "streakDays",
+                    "activeToday",
+                    "activeDays",
+                    "restoredDays",
+                    "lostStreakDays",
+                    "canRestore",
+                    "missedDate",
+                    "expiresAt",
+                    "method"
+                  ]
+                },
+                "example": {
+                  "today": "2026-12-22",
+                  "timeZone": "Europe/Moscow",
+                  "streakDays": 1,
+                  "activeToday": true,
+                  "activeDays": [
+                    "2026-12-22"
+                  ],
+                  "restoredDays": [],
+                  "lostStreakDays": 1,
+                  "canRestore": true,
+                  "missedDate": "2026-12-21",
+                  "expiresAt": "2026-12-22T21:00:00Z",
+                  "method": "REWARDED"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "UNAUTHORIZED",
+                  "message": "Valid bearer token required"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/streak/rewards": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "issueStreakReward",
+        "description": "Перед рекламой запросить билет на missedDate. Повтор для того же пропуска до подтверждения вернёт тот же UUID. Для Premium правила те же.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "missedDate": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                },
+                "required": [
+                  "missedDate"
+                ]
+              },
+              "example": {
+                "missedDate": "2026-12-21"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Билет восстановления",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rewardId": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "rewardId"
+                  ]
+                },
+                "example": {
+                  "rewardId": "c192c179-7ed5-49cd-8c56-4575d66f2906"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "BAD_REQUEST",
+                  "message": "Invalid request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "UNAUTHORIZED",
+                  "message": "Valid bearer token required"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Gap is not recoverable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "NOT_ELIGIBLE",
+                  "message": "Gap is not recoverable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me/streak/rewards/confirm": {
+      "post": {
+        "tags": [
+          "Profile"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "confirmStreakReward",
+        "description": "Только после earned в рекламном SDK. Сервер проверяет владельца, назначение и срок билета, но не факт просмотра у провайдера. Повтор принятого билета возвращает 204 даже после полуночи. Обновить /api/me и /api/me/streak.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rewardId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "rewardId"
+                ]
+              },
+              "example": {
+                "rewardId": "c192c179-7ed5-49cd-8c56-4575d66f2906"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "День засчитан один раз"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "BAD_REQUEST",
+                  "message": "Invalid request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "UNAUTHORIZED",
+                  "message": "Valid bearer token required"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "NOT_FOUND",
+                  "message": "Resource not found"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Reward expired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "REWARD_EXPIRED",
+                  "message": "Reward expired"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/{type}/library/joint-matches/{id}": {
+      "delete": {
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "removeJointMatch",
+        "description": "Локальный ID карточки из jointMatches. Ровно один параметр области. groupKey из jointGroups[].key удаляет в одной группе, allGroups=true во всех группах владельца после подтверждения. Неизвестный корректный ключ и повтор дают 204 без изменений. Личные решения, оценки и комнаты сохраняются.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "type",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "films",
+                "series"
+              ]
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "groupKey",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{32}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "allGroups",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Удалено или уже отсутствует"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "BAD_REQUEST",
+                  "message": "Invalid request"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Valid bearer token required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ]
+                },
+                "example": {
+                  "code": "UNAUTHORIZED",
+                  "message": "Valid bearer token required"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/me": {
@@ -1820,6 +3350,7 @@
                             "format": "int64"
                           },
                           "preview": {
+                            "description": "До 10 уникальных карточек без решений текущего аккаунта. После последней карточки массив пуст.",
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -1834,6 +3365,7 @@
                                 "year": {
                                   "type": "integer"
                                 },
+                                "viewerStatus": {"type":"string","nullable":true,"enum":["WILL_WATCH","WONT_WATCH","WATCHED","LATER",null],"description":"Личное решение текущего аккаунта, независимо от оценки и голосов в комнате. В жанровом preview всегда null."},
                                 "posterUrl": {
                                   "type": "string"
                                 }
@@ -2009,6 +3541,7 @@
           {
             "description": "Полный состав, включая отмеченные карточки. Начинать с первой страницы при смене режима.",
             "name": "includeDecided",
+            "description": "Для полного состава авторской подборки. У жанровых всегда исключены обработанные карточки.",
             "schema": {
               "default": false,
               "type": "boolean"
@@ -2489,7 +4022,7 @@
       "post": {
         "tags": ["Catalog"],
         "operationId": "unlockRecommendationDeckReward",
-        "description": "Разблокировать следующую колоду «Для вас» после показа rewarded-рекламы (только free; Premium пополняется без награды). Вызывать ТОЛЬКО после успешного callback выдачи награды от рекламной SDK, с реальным уникальным eventId для каждого показа (при сетевом повторе сохранять тот же UUID). Идемпотентно. После 204 обычный GET /api/{type}/recommendations/deck вернёт новую колоду (до 20 карточек). Награда разовая: сгорает, когда новая колода выдана.",
+        "description": "Разблокировать следующую колоду «Для вас» после показа rewarded-рекламы (только free; Premium пополняется без награды). Вызывать ТОЛЬКО после успешного callback выдачи награды от рекламной SDK, с реальным уникальным eventId для каждого показа (при сетевом повторе сохранять тот же UUID). Идемпотентно. После 204 обычный GET /api/{type}/recommendations/deck вернёт новую колоду (до 20 карточек). Награда разовая и расходуется при выдаче следующей колоды. До исчерпания колоды награда не начисляется. Использованный eventId не выдаёт новую награду при повторе.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2518,7 +4051,7 @@
           "Catalog"
         ],
         "operationId": "getRecommendationDeck",
-        "description": "Состав колоды собирается вкусовым ранжером (общим с «Что смотрим вечером?»): мнения — WILL_WATCH/позитивный WATCHED +1, WONT_WATCH −1, LATER +0.35, оценка r (1–10, r≠6) — (r−6)×0.625; сходство карточек — жанры 0.4, режиссёр 0.3, актёры 0.2, близость года до 0.1; качество — рейтинг КП с уверенностью по числу голосов. ~20% колоды — слоты исследования (случайные лидеры качества), остальные — по вкусу с MMR-штрафом за похожесть на уже выбранные карточки. Порядок сохраняется до завершения, решения исключаются. Без положительных сигналов запрос БЕЗ open=true колоду не создаёт и возвращает NEEDS_SELECTION с onboarding=true и пустым items (клиент показывает заглушку с кнопкой); учебная колода из 10 случайных качественных карточек создаётся только по open=true. Если просто открыть и закрыть стартовую колоду, каталог по-прежнему вернёт NEEDS_SELECTION и availableCount=0. Повторное открытие вернёт те же карточки. Таймера ожидания больше нет (nextRefreshAt всегда null): следующая колода free (до 20 карточек) открывается за rewarded-рекламу — при rewardAvailable=true клиент показывает рекламу и вызывает POST /api/{type}/recommendations/deck/reward; Premium (до 25 карточек) пополняется мгновенно и бесплатно, пока кандидаты не исчерпаны. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
+        "description": "Состав колоды собирается вкусовым ранжером (общим с «Что смотрим вечером?»): мнения — WILL_WATCH/позитивный WATCHED +1, WONT_WATCH −1, LATER +0.35, оценка r (1–10, r≠6) — (r−6)×0.625; сходство карточек — жанры 0.4, режиссёр 0.3, актёры 0.2, близость года до 0.1; качество — рейтинг КП с уверенностью по числу голосов. Каждая пятая позиция — поиск новых интересов с учётом качества, разнообразия и отрицательных сигналов, остальные — по вкусу с MMR-штрафом за похожесть на уже выбранные карточки. Порядок сохраняется до завершения, решения исключаются. Только до первой колоды и при отсутствии положительных сигналов запрос БЕЗ open=true колоду не создаёт и возвращает NEEDS_SELECTION с onboarding=true и пустым items (клиент показывает заглушку с кнопкой); учебная колода из 10 случайных качественных карточек создаётся только по open=true. Если просто открыть и закрыть стартовую колоду, каталог по-прежнему вернёт NEEDS_SELECTION и availableCount=0. Повторное открытие вернёт те же карточки. Обучение однократное для аккаунта и типа контента. После последней карточки любой набор решений завершает обучение, даже 10 WATCHED или WONT_WATCH. Для free при наличии кандидатов вернутся EXHAUSTED, onboarding=false, rewardAvailable=true. Без кандидатов rewardAvailable=false. Таймера ожидания больше нет (nextRefreshAt всегда null): следующая колода free (до 20 карточек) открывается за rewarded-рекламу — при rewardAvailable=true клиент показывает рекламу и вызывает POST /api/{type}/recommendations/deck/reward; Premium (до 25 карточек) пополняется мгновенно и бесплатно, пока кандидаты не исчерпаны. Курсор привязан к разделу и версии порядка. 409 DECK_CHANGED — запросить первую страницу.",
         "parameters": [
           {
             "in": "query",

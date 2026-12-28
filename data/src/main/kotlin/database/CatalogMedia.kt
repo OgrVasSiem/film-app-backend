@@ -24,7 +24,7 @@ private fun render(w:Int,h:Int,paint:Graphics2D.()->Unit):ByteArray {
     return bytes.toByteArray()
 }
 
-private fun decode(bytes:ByteArray,target:Int):BufferedImage? = try {
+internal fun decode(bytes:ByteArray,target:Int):BufferedImage? = try {
     MemoryCacheImageInputStream(bytes.inputStream()).use { stream ->
         val reader=ImageIO.getImageReaders(stream).asSequence().firstOrNull() ?: return null
         try {

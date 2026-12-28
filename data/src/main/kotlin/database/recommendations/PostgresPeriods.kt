@@ -12,11 +12,12 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
     private fun deckSize(premium: Boolean) = if (premium) 25 else 5
 
     override suspend fun detail(viewer: Long, id: Long) = source.query(
-        """SELECT f.*,r.rating AS viewer_rating FROM films f
+        """SELECT f.*,viewer_status(?,f.id,f.poiskkino_id) AS viewer_status,r.rating AS viewer_rating FROM films f
            LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=?
            WHERE f.id=? AND (EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND film_id=f.id)
+           OR EXISTS(SELECT FROM public.joint_match_history WHERE account_id=? AND content_type=f.content_type AND film_id=f.id)
            OR EXISTS(SELECT 1 FROM pack_films pf JOIN visible_film_packs p ON p.id=pf.pack_id JOIN accounts a ON a.id=?
-           WHERE pf.film_id=f.id AND (NOT p.premium OR a.premium)))""", viewer,id,viewer,viewer,map=::film).singleOrNull()
+           WHERE pf.film_id=f.id AND (NOT p.premium OR a.premium)))""", viewer,viewer,id,viewer,viewer,viewer,map=::film).singleOrNull()
 
     // Positive keys represent provider IDs, negative keys represent local-only records.
     private val candidates = """SELECT DISTINCT ON (coalesce(f.poiskkino_id,-f.id)) coalesce(f.poiskkino_id,-f.id) identity,f.*
@@ -61,7 +62,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
                 val result = db.prepareStatement("""WITH candidates AS ($candidates), selected AS ($selection),
                     available AS (SELECT s.pos,f.* FROM selected s JOIN films f USING(id) WHERE NOT film_is_decided(?,f)),
                     page AS (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?)
-                    SELECT stats.n,page.*,r.rating AS viewer_rating FROM (SELECT count(*) n FROM available) stats
+                    SELECT stats.n,page.*,NULL::text AS viewer_status,r.rating AS viewer_rating FROM (SELECT count(*) n FROM available) stats
                     LEFT JOIN page ON true
                     LEFT JOIN film_ratings r ON r.film_id=page.id AND r.account_id=? ORDER BY pos""").use { q ->
                     (params + viewer).forEachIndexed { i,v -> q.setObject(i+1,v) }
@@ -100,7 +101,7 @@ internal class PostgresPeriods(private val source: DataSource, private val type:
             md5(coalesce((SELECT to_jsonb(p)::text FROM pack p),'') ||
                 coalesce((SELECT string_agg(to_jsonb(m)::text,',' ORDER BY position,id) FROM members m),'')) rev
         )
-        SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.*,r.rating AS viewer_rating FROM summary s LEFT JOIN pack p ON true
+        SELECT s.*,p.title pack_title,p.cover_file,p.starts,p.premium,page.*,NULL::text AS viewer_status,r.rating AS viewer_rating FROM summary s LEFT JOIN pack p ON true
         LEFT JOIN (SELECT * FROM available WHERE pos>? ORDER BY pos LIMIT ?) page ON true
         LEFT JOIN film_ratings r ON r.film_id=page.id AND r.account_id=? ORDER BY page.pos""",
             w.kind.name,w.start,deckSize(premium),viewer,premium,after,limit,viewer) { r ->

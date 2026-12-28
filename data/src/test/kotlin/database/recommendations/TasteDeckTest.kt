@@ -48,6 +48,18 @@ class TasteDeckTest {
     }
 
     @Test
+    fun firstCardPrioritizesTasteOverPopularUnrelatedFilms() {
+        val opinions = listOf(Opinion(card(100, "драма", director = "x", actors = setOf("a")), 2.5))
+        val match = card(1, "драма", director = "x", actors = setOf("a"))
+        val popular = (2L..30L).map { card(it, "боевик", rating = 9.5, votes = 50000) }
+        for (seed in 1..100) {
+            val deck = tasteSelection(popular + match, opinions, 20, Random(seed))
+            assertEquals(1L, deck.first())
+            assertEquals(20, deck.distinct().size)
+        }
+    }
+
+    @Test
     fun explorationReservesQualityLeaders() {
         val opinions = listOf(Opinion(card(100, "драма"), 1.0))
         val clones = (1..12).map { card(it.toLong(), "драма", rating = 5.0, votes = 10) }

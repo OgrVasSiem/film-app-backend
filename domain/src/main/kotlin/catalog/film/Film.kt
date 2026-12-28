@@ -30,7 +30,7 @@ data class CardFields(
     val ageRating: String? = null,
     val watchOnline: List<WatchOnline> = emptyList(),
     val userRating: CommunityRating? = null,
-    // Оценка текущего зрителя; заполняется только в деталях карточки.
     val viewerRating: Int? = null,
+    val viewerStatus: String? = null,
     val personPhotos: Map<String,String> = emptyMap(),
 )

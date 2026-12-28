@@ -37,7 +37,7 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
                            page AS (SELECT * FROM pool ORDER BY pos LIMIT ? OFFSET ?)
                            SELECT CASE WHEN w.onboarding AND n=0 THEN 'NEEDS_SELECTION' WHEN n=0 THEN 'EXHAUSTED' ELSE 'READY' END state,
                                   n, md5(w.starts::text || w.paid::text || ids) version,
-                                  w.refresh_at, w.onboarding, f.*, r.rating AS viewer_rating
+                                  w.refresh_at, w.onboarding, f.*, NULL::text AS viewer_status, r.rating AS viewer_rating
                            FROM slot w CROSS JOIN stats LEFT JOIN page ON true
                            LEFT JOIN films f ON f.id=page.film_id
                            LEFT JOIN film_ratings r ON r.film_id=page.film_id AND r.account_id=? ORDER BY page.pos""",
@@ -62,11 +62,11 @@ internal class PostgresRecommendations(private val source: DataSource) : Recomme
             }
         }
 
-    override suspend fun deckReward(accountId: Long) = withContext(Dispatchers.IO) {
+    override suspend fun deckReward(accountId: Long, eventId: java.util.UUID) = withContext(Dispatchers.IO) {
         source.connection.use { db ->
             db.autoCommit = false
             try {
-                db.unlockDeckReward(accountId)
+                db.unlockDeckReward(accountId, eventId)
                 db.commit()
             } catch (error: Throwable) {
                 db.rollback()

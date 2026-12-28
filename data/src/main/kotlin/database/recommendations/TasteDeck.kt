@@ -6,7 +6,7 @@ import java.sql.Connection
 import java.sql.ResultSet
 import java.sql.Timestamp
 import java.time.Instant
-import kotlin.math.roundToInt
+import java.util.UUID
 import kotlin.random.Random
 
 internal data class DeckWindow(
@@ -60,7 +60,14 @@ private fun Connection.rebuildDeck(
     viewer: Long, paid: Boolean, open: Boolean, random: Random, now: Instant,
     deck: SavedDeck?, exhaustedPrevious: Boolean,
 ): DeckWindow {
-    val fresh = read("SELECT NOT EXISTS(SELECT 1 FROM film_library WHERE account_id=? AND positive)", viewer) {
+    // A saved window records that the starter has already been offered, even if
+    // every answer was negative or the other tariff has since been activated.
+    val fresh = deck == null && read(
+        """SELECT NOT EXISTS(SELECT FROM public.personal_decks
+                              WHERE account_id=? AND catalog=current_schema())
+              AND NOT EXISTS(SELECT FROM film_library WHERE account_id=? AND positive)""",
+        viewer, viewer
+    ) {
         it.getBoolean(1)
     }.single()
     val members: List<Long>
@@ -104,11 +111,25 @@ private fun Connection.anyCandidate(viewer: Long, paid: Boolean): Boolean = read
            WHERE pf.film_id=f.id AND (NOT p.premium OR ?)) LIMIT 1""", viewer, paid
 ) { true }.isNotEmpty()
 
-// Разблокировка следующей free-колоды после rewarded-рекламы. Идемпотентно: флаг просто взводится.
-internal fun Connection.unlockDeckReward(viewer: Long) {
+// Serialize a reward with deck creation and consume an event only once.
+internal fun Connection.unlockDeckReward(viewer: Long, eventId: UUID) {
+    val paid = read("SELECT premium FROM public.accounts WHERE id=? FOR UPDATE", viewer) {
+        it.getBoolean(1)
+    }.single()
+    if (paid) return
     exec(
-        "UPDATE public.personal_decks SET ad_unlock=true " +
-            "WHERE account_id=? AND catalog=current_schema() AND NOT premium AND cardinality(members)>0", viewer
+        """WITH accepted AS (
+               INSERT INTO public.personal_deck_rewards(account_id,event_id)
+               SELECT account_id,? FROM public.personal_decks
+               WHERE account_id=? AND catalog=current_schema() AND NOT premium
+                 AND NOT EXISTS (SELECT FROM public.streak_rewards WHERE reward_id=?)
+                 AND NOT ad_unlock AND cardinality(members)>0
+                 AND NOT public.personal_cards_left(account_id,members,false)
+               ON CONFLICT DO NOTHING RETURNING account_id
+           )
+           UPDATE public.personal_decks SET ad_unlock=true
+           WHERE account_id IN (SELECT account_id FROM accepted)
+             AND catalog=current_schema() AND NOT premium""", eventId, viewer, eventId
     )
 }
 
@@ -159,22 +180,30 @@ internal fun trainingSelection(cards: List<EveningCard>, random: Random): List<L
     return picked.map { it.id }
 }
 
-// Обычная колода: ~20% слотов исследования (случайные лидеры качества — против пузыря жанров),
-// остальные — вкус (сходство с мнениями) + качество + шум, с MMR-штрафом за похожесть на уже выбранные.
+// Start with personal matches. Every fifth position explores quality titles,
+// still penalizing negative feedback and similarity to earlier picks.
 internal fun tasteSelection(cards: List<EveningCard>, opinions: List<Opinion>, size: Int, random: Random): List<Long> {
-    val pool = cards.distinctBy { it.key }.toMutableList()
-    if (pool.isEmpty() || size <= 0) return emptyList()
-    val explore = (size * 0.2).roundToInt().coerceAtMost(pool.size)
-    val picked = pool.sortedByDescending { quality(it) + 0.15 * random.nextDouble() }.take(explore).toMutableList()
-    pool.removeAll(picked.toSet())
-    val taste = pool.associate { it.key to preference(it, opinions).first }
+    data class Candidate(val card: EveningCard, val taste: Double, val qualityScore: Double,
+                         val jitter: Double, var overlap: Double = 0.0)
+
+    val pool = cards.distinctBy { it.key }.map { card ->
+        Candidate(card, preference(card, opinions).first, quality(card), random.nextDouble())
+    }.toMutableList()
+    val picked = mutableListOf<Long>()
     while (picked.size < size && pool.isNotEmpty()) {
-        val best = pool.maxByOrNull { card ->
-            0.65 * taste.getValue(card.key) + 0.20 * quality(card) + 0.15 * random.nextDouble() -
-                0.5 * (picked.maxOfOrNull { similarity(card, it) } ?: 0.0)
+        val explore = (picked.size + 1) % 5 == 0
+        val best = pool.maxByOrNull { c ->
+            if (explore) {
+                c.qualityScore + 0.12 * c.jitter - 0.6 * (0.5 - c.taste).coerceAtLeast(0.0) - 0.25 * c.overlap
+            } else {
+                0.65 * c.taste + 0.20 * c.qualityScore + 0.10 * c.jitter - 0.5 * c.overlap
+            }
         }!!
+        picked += best.card.id
         pool.remove(best)
-        picked += best
+        for (candidate in pool) {
+            candidate.overlap = maxOf(candidate.overlap, similarity(candidate.card, best.card))
+        }
     }
-    return picked.map { it.id }
+    return picked
 }

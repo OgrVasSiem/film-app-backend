@@ -98,14 +98,16 @@ class AccountActivityWeekTest {
 
             val today = catalogToday(source)
             activity(source, session.account.id, today, today.minusDays(9), today.minusDays(4))
+            val expectedWeek = if (today.dayOfWeek.value >= 5)
+                listOf(today.minusDays(4).toString(), today.toString()) else listOf(today.toString())
             val carried = store.accountFor(session.token)
-            assertEquals(listOf(today.toString()), carried?.activeDays)
+            assertEquals(expectedWeek, carried?.activeDays)
             assertEquals(3, carried?.totalDays, "суммарный счётчик учитывает и дни вне текущей серии")
 
             store.rename(session.account.id, "week_zone_rex")
             store.protect(session.account.id, "Passw0rd123")
             val signedIn = store.signIn("week_zone_rex", "Passw0rd123")
-            assertEquals(listOf(today.toString()), signedIn?.activeDays)
+            assertEquals(expectedWeek, signedIn?.activeDays)
             assertEquals(3, signedIn?.totalDays)
         }
     }

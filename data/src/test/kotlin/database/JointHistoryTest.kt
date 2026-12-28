@@ -228,7 +228,82 @@ class JointHistoryTest {
         call(a,pair.join())
         for(u in listOf(a,b)) call(u,vote(pair.key()))
         assertEquals(setOf("PAIR","COMPANY"),store.matchGroups(a).map { it.kind }.toSet())
+        val key=store.matchGroups(a).single { it.kind=="PAIR" }.key
+        repeat(2) { store.removeJointMatch(a,90001,key) }
+        assertEquals("COMPANY",store.matchGroups(a).single().kind)
+        assertEquals(2,store.matchGroups(b).size)
         assertEquals(1,store.jointMatches(a).size)
+    }
+
+    @Test fun personalJointAccessAndGroupRemoval() = runBlocking<Unit> {
+        val a=auth.start().account
+        val b=auth.start().account
+        val outsider=auth.start().account
+        val tv=PostgresFilmStore(series,"series")
+        val watched=catalog.library.FilmStatus.WATCHED
+        assertTrue(!store.setStatus(a,90001,watched))
+        assertEquals(null,store.detail(a.id,90001))
+        val room=call(a.id,JointRequest(CREATE,packId=90001))
+        call(b.id,room.join())
+        for (u in listOf(a.id,b.id)) call(u,vote(room.key()))
+        assertTrue(!store.setStatus(outsider,90001,watched))
+        assertTrue(!tv.setStatus(a,90001,watched))
+        assertEquals(null, store.detail(a.id,90001)!!.fields.viewerStatus)
+        val old=call(a.id,JointRequest(STATE,room.key()))
+        assertTrue(store.setStatus(a,90001,watched))
+        val updated=call(a.id,JointRequest(STATE,room.key(),etag=old.tag))
+        assertEquals("WATCHED",updated.cards.single().fields.viewerStatus)
+        assertEquals(null,store.jointMatches(b.id).single().fields.viewerStatus)
+        assertEquals("WATCHED",store.jointMatches(a.id).single().fields.viewerStatus)
+        assertTrue(store.setRating(a.id,90001,9))
+        store.removeJointMatch(a.id,90001,"0".repeat(32))
+        assertEquals(1,store.matchGroups(a.id).size)
+        repeat(2) { store.removeJointMatch(a.id,90001,null) }
+        call(b.id,vote(room.key()))
+        assertEquals(1,call(a.id,JointRequest(MATCHES,room.key())).cards.size)
+        assertTrue(store.jointMatches(a.id).isEmpty())
+        assertEquals(9,store.detail(a.id,90001)!!.fields.viewerRating)
+        assertEquals("WATCHED",store.detail(a.id,90001)!!.fields.viewerStatus)
+        call(b.id,JointRequest(LEAVE,room.key()))
+        assertTrue(store.setStatus(b,90001,watched))
+        premium(a.id,true)
+        val second=call(a.id,JointRequest(CREATE,packId=90001))
+        call(b.id,second.join())
+        for (u in listOf(a.id,b.id)) call(u,vote(second.key()))
+        assertEquals(1,store.jointMatches(a.id).size)
+    }
+
+    @Test fun restoreOnceEvenWithTodaysDecision()=runBlocking<Unit> {
+        for (today in listOf(true,false)) {
+            val a=user()
+            val other=user()
+            premium(a,today)
+            sql("INSERT INTO account_activity_days SELECT $a,catalog_today()-n FROM generate_series(2,4) n")
+            if(today) sql("INSERT INTO account_activity_days VALUES ($a,catalog_today())")
+            val info=auth.streak(a)
+            assertEquals(3,info.lost)
+            assertEquals(today,info.activeToday)
+            val day=java.time.LocalDate.parse(info.gap!!)
+            assertEquals(null,auth.issueRecovery(a,day.minusDays(1)))
+            val ids=List(2){async { auth.issueRecovery(a,day)!! }}.awaitAll()
+            assertEquals(ids.first(),ids.last())
+            val ticket=UUID.fromString(ids.first())
+            assertEquals("NOT_FOUND",auth.confirmRecovery(other,ticket))
+            assertEquals(listOf("OK","OK"),List(2){async { auth.confirmRecovery(a,ticket) }}.awaitAll())
+            assertEquals(null,auth.issueRecovery(a,day))
+            val after=auth.streak(a)
+            assertEquals(if(today) 5 else 4,after.days)
+            assertEquals(info.active,after.active)
+            assertEquals(after.days,auth.accountById(a)!!.streakDays)
+            assertEquals(after.days-1,auth.accountById(a)!!.totalDays)
+            assertEquals(null,after.gap)
+        }
+        val a=user()
+        sql("INSERT INTO account_activity_days VALUES ($a,catalog_today()-2)")
+        val id=auth.issueRecovery(a,java.time.LocalDate.parse(auth.streak(a).gap!!))!!
+        sql("UPDATE streak_rewards SET expires_at=now()-interval '1 second' WHERE account_id=$a")
+        assertEquals("REWARD_EXPIRED",auth.confirmRecovery(a,UUID.fromString(id)))
+        assertEquals(0,auth.streak(a).days)
     }
 
     @Test fun localHandoffIsBlind()=runBlocking<Unit> {
@@ -236,6 +311,7 @@ class JointHistoryTest {
         val r=call(a,JointRequest(CREATE,localName="Саша",packId=90001))
         assertEquals("LOCAL",r.field("mode"))
         val k=r.key()
+        assertTrue(store.setRating(a,90001,8))
         val first=vote(k).copy(seat=1)
         val second=first.copy(seat=2)
         error("WRONG_TURN",a,second)
@@ -243,6 +319,7 @@ class JointHistoryTest {
         call(a,first)
         val state=call(a,JointRequest(STATE,k))
         assertEquals("2",state.field("activeSeat"))
+        assertEquals(null,state.cards.single().fields.viewerRating)
         assertTrue("WILL_WATCH" !in state.json)
         assertEquals("true",call(a,second).field("match"))
         assertEquals("COMPLETED",call(a,JointRequest(STATE,k)).field("status"))

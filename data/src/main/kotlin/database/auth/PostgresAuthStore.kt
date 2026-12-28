@@ -14,6 +14,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal class PostgresAuthStore(private val source: DataSource) : AuthStore {
+    override suspend fun streak(id: Long) = source.query("SELECT * FROM public.streak_info(?)", id) { row ->
+        fun dates(key: String) = (row.getArray(key).array as Array<*>).map { it.toString() }
+        catalog.auth.StreakInfo(
+            row.getString("today"), row.getString("zone"), row.getInt("days"), row.getBoolean("active"),
+            dates("week"), dates("restored"), row.getInt("lost"), row.getString("gap"),
+            row.getTimestamp("deadline")?.toInstant()?.toString()
+        )
+    }.single()
+
+    override suspend fun issueRecovery(id: Long, gap: java.time.LocalDate) =
+        source.query("SELECT public.issue_recovery(?,?)", id, gap) { it.getString(1) }.single()
+
+    override suspend fun confirmRecovery(id: Long, reward: java.util.UUID) =
+        source.query("SELECT public.confirm_recovery(?,?)", id, reward) { it.getString(1) }.single()
+
     private val random = SecureRandom()
     private val encoder = Base64.getUrlEncoder().withoutPadding()
     private val decoder = Base64.getUrlDecoder()

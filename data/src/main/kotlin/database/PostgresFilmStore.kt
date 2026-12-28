@@ -17,7 +17,10 @@ import kotlinx.coroutines.withContext
 import javax.sql.DataSource
 
 internal class PostgresFilmStore(private val source: DataSource, type: String = "films") :
-    FilmStore, catalog.JointStore by PostgresJointStore(source),
+    FilmStore, catalog.game.TimelineGame by database.game.PostgresTimeline(source),
+    catalog.game.MovieQuiz by database.game.PostgresMovieQuiz(source),
+    catalog.game.HigherLowerGame by database.game.PostgresHigherLower(source),
+    catalog.game.PosterGame by database.game.PostgresPosterGame(source), catalog.JointStore by PostgresJointStore(source),
     SystemStore by PostgresPeriods(source = source, type = type),
     RecommendationsStore by PostgresRecommendations(source = source),
     AuthStore by PostgresAuthStore(source = source),

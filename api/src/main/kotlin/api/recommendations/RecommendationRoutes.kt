@@ -51,8 +51,8 @@ internal fun Route.recommendationRoutes(store: FilmStore, prefix: String = "") {
     post("/recommendations/deck/reward") {
         val account = call.requireAccount(store) ?: return@post
         val reward = call.receive<DeckReward>()
-        runCatching { UUID.fromString(reward.eventId) }.getOrElse { throw BadRequestException("INVALID_EVENT") }
-        store.deckReward(account.id)
+        val eventId = runCatching { UUID.fromString(reward.eventId) }.getOrElse { throw BadRequestException("INVALID_EVENT") }
+        store.deckReward(account.id, eventId)
         call.respond(HttpStatusCode.NoContent)
     }
     get("/recommendations/film") {

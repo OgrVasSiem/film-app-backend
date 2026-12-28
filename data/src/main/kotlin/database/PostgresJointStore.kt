@@ -116,6 +116,7 @@ private class JointTransaction(val db:Connection,val user:Long,val req:JointRequ
     private fun reward():JointResult {
         val event=runCatching { UUID.fromString(req.eventId) }.getOrNull() ?: fail("INVALID_EVENT")
         id("SELECT id FROM accounts WHERE id=? FOR UPDATE",user)
+        if(id("SELECT 1 FROM public.streak_rewards WHERE reward_id=?",event)!=null) fail("INVALID_EVENT")
         if(id("SELECT 1 FROM joint_rewards WHERE account_id=? AND event_id=?",user,event)==null) {
             if(paid(user) || remaining(user)>0) fail("REWARD_NOT_NEEDED")
             id("INSERT INTO joint_rewards(account_id,event_id) VALUES(?,?) RETURNING 1",user,event)
@@ -270,8 +271,6 @@ private class JointTransaction(val db:Connection,val user:Long,val req:JointRequ
         val matches=req.action==MATCHES
         val ads=!paid(user)
         val presence=members.map { listOf(it.name,it.avatar,it.seen.epochSecond,it.online) }.hashCode()
-        val tag="\"joint-$ads-${r.id}-$user-${r.version}-$presence-${req.offset}-${req.limit}\""
-        if(!matches && req.etag==tag) return JointResult("",tag=tag)
         val all=votes(r)
         val hide=r.shared && r.status!="COMPLETED"
         val actor=if(hide && all.all { user in it.answers }) 0L else user
@@ -280,8 +279,20 @@ private class JointTransaction(val db:Connection,val user:Long,val req:JointRequ
             HAVING count(*)=? AND bool_and(decision='WILL_WATCH') ORDER BY film_id""",
             r.id,if(hide) r.round-1 else r.round,r.capacity){it.getLong(1)}
         val page=ids.drop(req.offset).take(req.limit)
-        val cards=if(page.isEmpty()) emptyList() else rows("""SELECT f.* FROM unnest(?::bigint[]) WITH ORDINALITY x(fid,pos)
-            JOIN ${schema(r.type)}.films f ON f.id=x.fid ORDER BY pos""",db.createArrayOf("bigint",page.toTypedArray())){film(it)}
+        // During local handoff actor=0: the guest has no personal library.
+        val catalog = schema(r.type)
+        val cards = if (page.isEmpty()) emptyList() else rows(
+            """SELECT f.*, $catalog.viewer_status(?,f.id,f.poiskkino_id) AS viewer_status,
+                      rating.rating AS viewer_rating
+               FROM unnest(?::bigint[]) WITH ORDINALITY x(fid,pos)
+               JOIN $catalog.films f ON f.id=x.fid
+               LEFT JOIN $catalog.film_ratings rating ON rating.film_id=f.id AND rating.account_id=?
+               ORDER BY pos""", actor, db.createArrayOf("bigint",page.toTypedArray()), actor
+        ) { film(it) }
+        val personal=cards.joinToString("-") { "${it.id}.${it.fields.viewerStatus}.${it.fields.viewerRating}" }
+        val digest=java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(personal.toByteArray()))
+        val tag="\"joint-$ads-${r.id}-$user-${r.version}-$presence-${req.offset}-${req.limit}-$digest\""
+        if(!matches && req.etag==tag) return JointResult("",tag=tag)
         val body=buildJsonObject {
             r.summary().forEach { (k,v)->put(k,v) }
             put("players",JsonArray(members.map { it.json(user) }))

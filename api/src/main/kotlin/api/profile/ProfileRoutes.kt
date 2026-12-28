@@ -20,6 +20,7 @@ import io.ktor.server.routing.*
 import kotlinx.serialization.Serializable
 
 internal fun Route.profileRoutes(store: AuthStore) {
+    streakRoutes(store)
     get("/avatars") {
         call.requireAccount(store) ?: return@get
         call.respond((1..6).map { Avatar("dino-$it","/api/avatars/dino-$it") })

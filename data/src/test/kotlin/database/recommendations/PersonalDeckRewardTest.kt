@@ -62,7 +62,7 @@ class PersonalDeckRewardTest {
         // Без награды колода не пересобирается.
         assertEquals("EXHAUSTED", store.recommendations(id, 0, 20).state)
 
-        store.deckReward(id)
+        store.deckReward(id, java.util.UUID.randomUUID())
         val unlocked = store.recommendations(id, 0, 20)
         assertEquals("READY", unlocked.state)
         assertEquals(9, unlocked.available)
@@ -144,7 +144,7 @@ class PersonalDeckRewardTest {
         assertNull(waiting.nextRefreshAt, "после учебных свайпов таймер не включается")
         assertTrue(waiting.films.isEmpty())
         assertTrue(waiting.rewardAvailable)
-        store.deckReward(id)
+        store.deckReward(id, java.util.UUID.randomUUID())
         val personal = store.recommendations(id, 0, 20)
         assertEquals("READY", personal.state)
         assertFalse(personal.onboarding)
@@ -160,7 +160,9 @@ class PersonalDeckRewardTest {
         first.films.forEach { decide(id, it.id, "WONT_WATCH") }
         val remaining = store.recommendations(id, 0, 10, open = true)
         assertEquals(10, remaining.films.size)
-        assertTrue(remaining.onboarding)
+        assertFalse(remaining.onboarding)
+        assertEquals(20, remaining.available)
+        assertFalse(remaining.rewardAvailable)
         remaining.films.forEach { decide(id, it.id, "WONT_WATCH") }
         val third = store.recommendations(id, 0, 10, open = true)
         assertEquals(10, third.films.size)
@@ -192,8 +194,52 @@ class PersonalDeckRewardTest {
     @Test
     fun rewardWithoutDeckIsNoop() = runBlocking {
         val id = store.start().account.id
-        store.deckReward(id)
+        store.deckReward(id, java.util.UUID.randomUUID())
         assertEquals("NEEDS_SELECTION", store.recommendations(id, 0, 0).state)
+    }
+
+    @Test
+    fun trainingEndsForEveryDecisionAndRewardCannotBeReplayed() = runBlocking {
+        for (decision in listOf("WONT_WATCH", "WATCHED", "LATER", "WILL_WATCH")) {
+            val id = store.start().account.id
+            val first = store.recommendations(id, 0, 10, open = true)
+            assertEquals(10, first.films.size)
+            store.deckReward(id, java.util.UUID.randomUUID()) // too early
+            first.films.forEach { decide(id, it.id, decision) }
+            for (open in listOf(false, true)) {
+                val closed = store.recommendations(id, 0, 10, open = open)
+                assertEquals("EXHAUSTED", closed.state, decision)
+                assertFalse(closed.onboarding)
+                assertTrue(closed.rewardAvailable)
+                assertTrue(closed.films.isEmpty())
+            }
+            val event = java.util.UUID.randomUUID()
+            store.deckReward(id, event)
+            val next = store.recommendations(id, 0, 20)
+            assertFalse(next.onboarding)
+            assertEquals(20, next.films.size)
+            val unseen = next.films.first().id
+            next.films.forEach { decide(id, it.id, "WATCHED") }
+            assertFalse(store.recommendations(id, 0, 0).rewardAvailable)
+            decide(id, first.films.first().id, null)
+            store.deckReward(id, event)
+            val locked = store.recommendations(id, 0, 20)
+            assertTrue(locked.rewardAvailable)
+            assertEquals("EXHAUSTED", locked.state)
+            assertTrue(locked.films.none { it.id == unseen })
+        }
+    }
+
+    @Test
+    fun premiumAfterNegativeTrainingDoesNotRestartIt() = runBlocking {
+        val id = store.start().account.id
+        val first = store.recommendations(id, 0, 10, open = true)
+        first.films.forEach { decide(id, it.id, "WATCHED") }
+        makePremium(id, "training-switch")
+        val next = store.recommendations(id, 0, 25)
+        assertFalse(next.onboarding)
+        assertFalse(next.rewardAvailable)
+        assertEquals(20, next.available)
     }
 
     private fun seedPack(count: Int) {

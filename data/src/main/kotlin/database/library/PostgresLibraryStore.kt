@@ -7,6 +7,10 @@ import database.jdbc.query
 import javax.sql.DataSource
 
 internal class PostgresLibraryStore(private val source: DataSource, private val type: String) : LibraryStore {
+    override suspend fun removeJointMatch(accountId: Long, filmId: Long, groupKey: String?) {
+        source.query("SELECT public.remove_joint_match(?,?,?,nullif(?,''))", accountId, type, filmId, groupKey.orEmpty()) { Unit }
+    }
+
     override suspend fun clearJointMatches(accountId: Long) {
         source.query(
             """WITH cleared AS (
@@ -52,7 +56,7 @@ internal class PostgresLibraryStore(private val source: DataSource, private val 
             (r.getArray("ids").array as Array<*>).map { it as Long },r.getString("kind")) }
 
     override suspend fun jointMatches(accountId: Long) = source.query(
-        """SELECT f.*,r.rating AS viewer_rating
+        """SELECT f.*,viewer_status(h.account_id,f.id,f.poiskkino_id) AS viewer_status,r.rating AS viewer_rating
            FROM public.joint_match_history h
            JOIN films f ON f.id=h.film_id AND f.content_type=h.content_type
            LEFT JOIN film_ratings r ON r.account_id=h.account_id AND r.film_id=h.film_id
@@ -63,7 +67,7 @@ internal class PostgresLibraryStore(private val source: DataSource, private val 
     override suspend fun overview(accountId: Long): Map<FilmStatus, LibrarySection> {
         val rows = source.query(
             """WITH counts AS (SELECT status,count(*) total FROM film_library WHERE account_id=? GROUP BY status)
-               SELECT c.status,c.total,f.*,r.rating AS viewer_rating FROM counts c CROSS JOIN LATERAL
+               SELECT c.status,c.status AS viewer_status,c.total,f.*,r.rating AS viewer_rating FROM counts c CROSS JOIN LATERAL
                (SELECT film_id,updated_at,account_id FROM film_library WHERE account_id=? AND status=c.status
                 ORDER BY updated_at DESC,film_id LIMIT 5) l JOIN films f ON f.id=l.film_id
                LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=l.account_id
@@ -92,7 +96,7 @@ internal class PostgresLibraryStore(private val source: DataSource, private val 
         }
         args.add(fetch)
         return source.query(
-            """SELECT f.*,l.updated_at,r.rating AS viewer_rating FROM film_library l JOIN films f ON f.id=l.film_id
+            """SELECT f.*,l.status AS viewer_status,l.updated_at,r.rating AS viewer_rating FROM film_library l JOIN films f ON f.id=l.film_id
                LEFT JOIN film_ratings r ON r.film_id=f.id AND r.account_id=l.account_id
                WHERE l.account_id=? AND l.status=? $filter $after ORDER BY $field $direction,f.id LIMIT ?""",
             *args.toTypedArray()
