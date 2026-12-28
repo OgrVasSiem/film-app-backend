@@ -10,6 +10,7 @@ sealed interface PosterAction {
     data object Read : PosterAction
     data class Next(val previous: UUID?, val restart: Boolean = false) : PosterAction
     data class Answer(val round: UUID, val choice: Int) : PosterAction
+    data class Revive(val eventId: UUID) : PosterAction
 }
 
 class GameError(val code: String) : RuntimeException(code)
@@ -28,4 +29,5 @@ data class PosterState(
     val score: Long = 0,
     val bestScore: Long = 0,
     val solved: Int = 0,
+    val lives: Int = 3,
 )

@@ -60,12 +60,17 @@ class MovieQuizTest {
                 val next = hints(QuizAction.Next(first.roundId))
                 assertFailsWith<GameError> { hints(answer) }
                 val wrong = (value("correct",Quiz.HINTS).toInt()+1)%4
-                assertEquals("WRONG",hints(QuizAction.Answer(next.roundId!!,wrong)).state)
-                val restart = hints(QuizAction.Next(next.roundId))
-                assertEquals(0L,restart.score)
-                assertEquals(100L,restart.bestScore)
+                val missed = hints(QuizAction.Answer(next.roundId!!,wrong))
+                assertEquals("WRONG",missed.state)
+                assertEquals(2,missed.lives)
+                val continued = hints(QuizAction.Next(next.roundId))
+                assertEquals(100L,continued.score)
+                assertEquals(100L,continued.bestScore)
+                assertEquals(2,continued.lives)
                 sql("UPDATE movie_quizzes SET deadline_ms=0")
-                assertEquals("TIMEOUT",hints(QuizAction.Answer(restart.roundId!!,0)).state)
+                val expired = hints(QuizAction.Answer(continued.roundId!!,0))
+                assertEquals("TIMEOUT",expired.state)
+                assertEquals(1,expired.lives)
             }
         }
     }

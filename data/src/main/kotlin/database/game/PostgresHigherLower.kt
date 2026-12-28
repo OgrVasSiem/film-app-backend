@@ -98,18 +98,20 @@ private fun Connection.newPair(viewer: Long, old: Comparison?, restart: Boolean 
             else -> 0
         }
     } else shuffled
-    val win = old?.takeUnless { restart }?.takeIf { it.choice == it.answer }
+    // A miss costs a life but keeps the run (score and seen) alive while lives remain.
+    val continuing = old?.takeUnless { restart }?.takeIf { it.lives > 0 }
+    val win = continuing?.takeIf { it.choice == it.answer }
     val carried = win?.second?.takeIf { card -> pool.any { it.key == card.key && it.path == card.path } }
     val left = carried?.takeIf { pool.any(it::canCompare) }
         ?: pool.firstOrNull { movie -> pool.any(movie::canCompare) }
         ?: throw GameError("NOT_ENOUGH_MOVIES")
     val candidates = pool.filter(left::canCompare)
-    val used = win?.seen.orEmpty().toSet() + left.key
+    val used = continuing?.seen.orEmpty().toSet() + left.key
     // Prefer unseen titles. If none are comparable, avoid immediately reversing the last pair.
     val fresh = candidates.firstOrNull { it.key !in used }
     val right = fresh ?: candidates.firstOrNull { it.key != old?.first?.key } ?: candidates.first()
     val seen = if (fresh == null) listOf(left.key,right.key) else used.toList()+right.key
-    return Comparison(UUID.randomUUID(),left,right,null,win?.score ?: 0,old?.best ?: 0,seen,
+    return Comparison(UUID.randomUUID(),left,right,null,continuing?.score ?: 0,old?.best ?: 0,seen,
         if (restart) 3 else old?.lives ?: 3)
 }
 

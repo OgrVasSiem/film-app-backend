@@ -8,6 +8,7 @@ sealed interface QuizAction {
     data object Read : QuizAction
     data class Next(val previous: UUID?, val restart: Boolean = false) : QuizAction
     data class Answer(val round: UUID, val index: Int) : QuizAction
+    data class Revive(val eventId: UUID) : QuizAction
 }
 
 interface MovieQuiz {
@@ -28,5 +29,8 @@ data class QuizState(
     val selectedIndex: Int? = null,
     val earned: Int = 0,
     val score: Long = 0,
-    val bestScore: Long = 0
+    val bestScore: Long = 0,
+    val lives: Int = 3,
+    val solved: Int = 0,
+    val roundMs: Long = 30000
 )

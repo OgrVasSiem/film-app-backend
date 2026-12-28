@@ -15,11 +15,12 @@ import java.util.UUID
 
 @Serializable private data class NextQuiz(val previousRoundId: String? = null)
 @Serializable private data class QuizAnswer(val roundId: String, val choiceIndex: Int)
+@Serializable private data class QuizRevive(val eventId: String)
 @Serializable private data class QuizResponse(
     val state: String, val roundId: String?, val questionType: String?, val prompt: String?,
     val hints: List<String>, val choices: List<String>, val stage: Int, val remainingMs: Long,
     val points: Int, val correctIndex: Int?, val selectedIndex: Int?, val earned: Int,
-    val score: Long, val bestScore: Long
+    val score: Long, val bestScore: Long, val lives: Int, val solved: Int, val roundMs: Long
 )
 
 private fun quizId(value: String) = runCatching { UUID.fromString(value) }.getOrNull()
@@ -30,11 +31,16 @@ private suspend fun ApplicationCall.playQuiz(store: FilmStore, game: Quiz, actio
     response.header("Cache-Control","private, no-store")
     val s = try { store.quiz(viewer.id, game, action()) }
     catch (e: GameError) {
-        return respond(HttpStatusCode.Conflict, ErrorResponse(e.code,
-            if (e.code=="STALE_ROUND") "Reload current round" else "Not enough available movies"))
+        return when (e.code) {
+            "INVALID_EVENT" -> respond(HttpStatusCode.BadRequest, ErrorResponse(e.code, "Invalid or already used ad event"))
+            "REWARD_NOT_NEEDED" -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code, "No life to restore"))
+            else -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code,
+                if (e.code=="STALE_ROUND") "Reload current round" else "Not enough available movies"))
+        }
     }
     respond(QuizResponse(s.state,s.roundId?.toString(),s.questionType,s.prompt,s.hints,s.choices,
-        s.stage,s.remainingMs,s.points,s.correctIndex,s.selectedIndex,s.earned,s.score,s.bestScore))
+        s.stage,s.remainingMs,s.points,s.correctIndex,s.selectedIndex,s.earned,s.score,s.bestScore,
+        s.lives,s.solved,s.roundMs))
 }
 
 internal fun Route.movieQuizRoutes(store: FilmStore) {
@@ -50,6 +56,13 @@ internal fun Route.movieQuizRoutes(store: FilmStore) {
                 val answer = call.receive<QuizAnswer>()
                 if (answer.choiceIndex !in 0 until 4) throw BadRequestException("Invalid choice")
                 QuizAction.Answer(quizId(answer.roundId), answer.choiceIndex)
+            }
+        }
+        post("/revive") {
+            call.playQuiz(store, game) {
+                val eventId = runCatching { UUID.fromString(call.receive<QuizRevive>().eventId) }
+                    .getOrElse { throw BadRequestException("INVALID_EVENT") }
+                QuizAction.Revive(eventId)
             }
         }
     }

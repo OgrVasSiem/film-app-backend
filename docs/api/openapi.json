@@ -111,7 +111,8 @@
               "PLAYING",
               "CORRECT",
               "WRONG",
-              "TIMEOUT"
+              "TIMEOUT",
+              "FINISHED"
             ]
           },
           "roundId": {
@@ -172,6 +173,24 @@
           "bestScore": {
             "type": "integer",
             "format": "int64"
+          },
+          "lives": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Осталось жизней. Промах или таймаут отнимает одну; при нуле state=FINISHED. Счёт сохраняется, пока есть жизни."
+          },
+          "solved": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Верных ответов в текущей партии. Каждые 5 верных ответов уменьшают время на вопрос на 5 секунд (минимум 10 секунд)."
+          },
+          "roundMs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 10000,
+            "maximum": 30000,
+            "description": "Длительность текущего вопроса в мс. Подсказки открываются каждые roundMs/5 мс (5 этапов)."
           }
         }
       },
@@ -283,7 +302,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 3,
-            "description": "Осталось жизней. Неверный ответ отнимает одну; при нуле state=FINISHED."
+            "description": "Осталось жизней. Неверный ответ отнимает одну; при нуле state=FINISHED. Счёт и рекорд сохраняются до конца партии (промах не сбрасывает счёт)."
           }
         },
         "required": [
@@ -309,7 +328,8 @@
               "CORRECT",
               "WRONG",
               "TIMEOUT",
-              "VOID"
+              "VOID",
+              "FINISHED"
             ]
           },
           "roundId": {
@@ -382,6 +402,12 @@
           "solved": {
             "type": "integer",
             "minimum": 0
+          },
+          "lives": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "description": "Осталось жизней. Промах или таймаут отнимает одну; при нуле state=FINISHED. Счёт сохраняется, пока есть жизни."
           }
         },
         "required": [
@@ -397,7 +423,8 @@
           "earned",
           "score",
           "bestScore",
-          "solved"
+          "solved",
+          "lives"
         ]
       },
       "SectionKey": {
@@ -1115,7 +1142,7 @@
         ],
         "operationId": "hintsNext",
         "summary": "Начать с {} или продолжить с previousRoundId",
-        "description": "30 секунд на вопрос, 5 этапов по 6 секунд, 100/80/60/40/20 очков, 4 варианта. WRONG или TIMEOUT завершает партию. GET на границах этапов открывает подсказки.",
+        "description": "Время вопроса roundMs (базово 30 секунд, каждые 5 верных ответов −5 секунд, минимум 10 секунд), 5 этапов по roundMs/5, очки 100/80/60/40/20, 4 варианта. CORRECT, WRONG и TIMEOUT с оставшимися жизнями продолжают партию с тем же счётом; при 0 жизней state=FINISHED, и /next начинает новую партию (3 жизни, счёт 0, рекорд сохраняется). GET на границах этапов открывает подсказки.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1164,7 +1191,7 @@
         ],
         "operationId": "hintsAnswer",
         "summary": "Ответить один раз, индекс с нуля",
-        "description": "30 секунд на вопрос, 5 этапов по 6 секунд, 100/80/60/40/20 очков, 4 варианта. WRONG или TIMEOUT завершает партию. GET на границах этапов открывает подсказки.",
+        "description": "Базовое время вопроса 30 секунд, каждые 5 верных ответов уменьшают его на 5 секунд (минимум 10 секунд); 5 этапов по roundMs/5, очки 100/80/60/40/20, 4 варианта. WRONG или TIMEOUT отнимает одну жизнь; при нуле жизней state=FINISHED. GET на границах этапов открывает подсказки.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1209,6 +1236,62 @@
           },
           "409": {
             "description": "STALE_ROUND или NOT_ENOUGH_MOVIES"
+          }
+        }
+      }
+    },
+    "/api/games/hints/revive": {
+      "post": {
+        "tags": [
+          "Игра · Подсказки"
+        ],
+        "operationId": "hintsRevive",
+        "summary": "Восстановить жизнь за rewarded-рекламу",
+        "description": "Доступно только при state=FINISHED (0 жизней). После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "eventId"
+                ],
+                "properties": {
+                  "eventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "UUID события rewarded-рекламы."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние с восстановленной жизнью",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hintsState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_EVENT"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "REWARD_NOT_NEEDED"
           }
         }
       }
@@ -1476,7 +1559,7 @@
         ],
         "operationId": "answerPoster",
         "summary": "Выбрать название",
-        "description": "Нумерация с нуля. Первый ответ окончательный. Очки по серверному времени 100/80/60/40/20. Неверный ответ завершает партию.",
+        "description": "Нумерация с нуля. Первый ответ окончательный. Очки по серверному времени 100/80/60/40/20. Неверный ответ или таймаут отнимает одну жизнь; при нуле жизней state=FINISHED. Счёт сохраняется, пока есть жизни.",
         "security": [
           {
             "bearer": []
@@ -1530,6 +1613,62 @@
                 "choiceIndex": 1
               }
             }
+          }
+        }
+      }
+    },
+    "/api/games/poster/revive": {
+      "post": {
+        "tags": [
+          "Игра · Угадай фильм"
+        ],
+        "operationId": "revivePoster",
+        "summary": "Восстановить жизнь за rewarded-рекламу",
+        "description": "Доступно только при state=FINISHED (0 жизней). После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "eventId"
+                ],
+                "properties": {
+                  "eventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "UUID события rewarded-рекламы."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние с восстановленной жизнью",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosterGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_EVENT"
+          },
+          "401": {
+            "description": "Требуется Bearer"
+          },
+          "409": {
+            "description": "REWARD_NOT_NEEDED"
           }
         }
       }
