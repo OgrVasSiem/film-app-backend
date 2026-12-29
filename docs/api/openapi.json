@@ -98,6 +98,10 @@
           "bestScore": {
             "type": "integer",
             "minimum": 0
+          },
+          "revived": {
+            "type": "boolean",
+            "description": "Жизнь уже восстанавливали в этой партии. Revive доступен один раз за партию; при true и state=FINISHED показывайте финальный экран без восстановления."
           }
         }
       },
@@ -191,6 +195,10 @@
             "minimum": 10000,
             "maximum": 30000,
             "description": "Длительность текущего вопроса в мс. Подсказки открываются каждые roundMs/5 мс (5 этапов)."
+          },
+          "revived": {
+            "type": "boolean",
+            "description": "Жизнь уже восстанавливали в этой партии. Revive доступен один раз за партию; при true и state=FINISHED показывайте финальный экран без восстановления."
           }
         }
       },
@@ -303,6 +311,10 @@
             "minimum": 0,
             "maximum": 3,
             "description": "Осталось жизней. Неверный ответ отнимает одну; при нуле state=FINISHED. Счёт и рекорд сохраняются до конца партии (промах не сбрасывает счёт)."
+          },
+          "revived": {
+            "type": "boolean",
+            "description": "Жизнь уже восстанавливали в этой партии. Revive доступен один раз за партию; при true и state=FINISHED показывайте финальный экран без восстановления."
           }
         },
         "required": [
@@ -314,7 +326,8 @@
           "correctChoice",
           "score",
           "bestScore",
-          "lives"
+          "lives",
+          "revived"
         ]
       },
       "PosterGame": {
@@ -408,6 +421,10 @@
             "minimum": 0,
             "maximum": 3,
             "description": "Осталось жизней. Промах или таймаут отнимает одну; при нуле state=FINISHED. Счёт сохраняется, пока есть жизни."
+          },
+          "revived": {
+            "type": "boolean",
+            "description": "Жизнь уже восстанавливали в этой партии. Revive доступен один раз за партию; при true и state=FINISHED показывайте финальный экран без восстановления."
           }
         },
         "required": [
@@ -424,7 +441,8 @@
           "score",
           "bestScore",
           "solved",
-          "lives"
+          "lives",
+          "revived"
         ]
       },
       "SectionKey": {
@@ -1092,6 +1110,62 @@
         }
       }
     },
+    "/api/games/timeline/revive": {
+      "post": {
+        "tags": [
+          "Игра · Лента времени"
+        ],
+        "operationId": "timelineRevive",
+        "summary": "Восстановить жизнь за rewarded-рекламу",
+        "description": "Доступно только при state=FINISHED (3 ошибки) и revived=false. После просмотра rewarded-рекламы передайте её eventId: сервер прощает последнюю ошибку (mistakes 3→2, livesLeft 1) и сохраняет партию; счёт растёт на 1, так как ошибка больше не учитывается. Затем вызовите /next с previousRoundId, чтобы продолжить. Revive доступен один раз за партию (повтор — 409 REVIVE_USED); после новой партии флаг сбрасывается. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "eventId"
+                ],
+                "properties": {
+                  "eventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "UUID события rewarded-рекламы."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние с восстановленной жизнью",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimelineState"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_EVENT"
+          },
+          "401": {
+            "description": "Требуется вход"
+          },
+          "409": {
+            "description": "REWARD_NOT_NEEDED или REVIVE_USED"
+          }
+        }
+      }
+    },
     "/api/games/hints": {
       "get": {
         "tags": [
@@ -1247,7 +1321,7 @@
         ],
         "operationId": "hintsRevive",
         "summary": "Восстановить жизнь за rewarded-рекламу",
-        "description": "Доступно только при state=FINISHED (0 жизней). После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "description": "Доступно только при state=FINISHED (0 жизней) и revived=false. После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Revive доступен один раз за партию (повтор — 409 REVIVE_USED); после новой партии флаг сбрасывается. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
         "security": [
           {
             "bearer": []
@@ -1291,7 +1365,7 @@
             "description": "Требуется вход"
           },
           "409": {
-            "description": "REWARD_NOT_NEEDED"
+            "description": "REWARD_NOT_NEEDED или REVIVE_USED"
           }
         }
       }
@@ -1452,6 +1526,62 @@
                 "choice": "HIGHER"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/games/higher-lower/revive": {
+      "post": {
+        "tags": [
+          "Игра · Что выше?"
+        ],
+        "operationId": "reviveHigherLower",
+        "summary": "Восстановить жизнь за rewarded-рекламу",
+        "description": "Доступно только при state=FINISHED (0 жизней) и revived=false. После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Revive доступен один раз за партию (повтор — 409 REVIVE_USED); после новой партии флаг сбрасывается. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "eventId"
+                ],
+                "properties": {
+                  "eventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "UUID события rewarded-рекламы."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Состояние с восстановленной жизнью",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HigherLowerGame"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_EVENT"
+          },
+          "401": {
+            "description": "UNAUTHORIZED"
+          },
+          "409": {
+            "description": "REWARD_NOT_NEEDED или REVIVE_USED"
           }
         }
       }
@@ -1624,7 +1754,7 @@
         ],
         "operationId": "revivePoster",
         "summary": "Восстановить жизнь за rewarded-рекламу",
-        "description": "Доступно только при state=FINISHED (0 жизней). После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
+        "description": "Доступно только при state=FINISHED (0 жизней) и revived=false. После просмотра rewarded-рекламы передайте её eventId: сервер восстанавливает одну жизнь и сохраняет счёт. Затем вызовите /next с previousRoundId, чтобы продолжить партию. Revive доступен один раз за партию (повтор — 409 REVIVE_USED); после новой партии флаг сбрасывается. Один eventId используется только один раз; премиум восстанавливает жизнь без рекламы. Повтор события — 400 INVALID_EVENT, попытка не при FINISHED — 409 REWARD_NOT_NEEDED.",
         "security": [
           {
             "bearer": []
@@ -1668,7 +1798,7 @@
             "description": "Требуется Bearer"
           },
           "409": {
-            "description": "REWARD_NOT_NEEDED"
+            "description": "REWARD_NOT_NEEDED или REVIVE_USED"
           }
         }
       }

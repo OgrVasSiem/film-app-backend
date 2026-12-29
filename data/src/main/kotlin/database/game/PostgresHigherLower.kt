@@ -18,12 +18,12 @@ private data class Rated(val key: Long, val title: String, val year: Int?, val p
 
 private data class Comparison(
     val id: UUID, val first: Rated, val second: Rated, val choice: Direction?,
-    val score: Long, val best: Long, val seen: List<Long>, val lives: Int
+    val score: Long, val best: Long, val seen: List<Long>, val lives: Int, val revived: Boolean = false
 ) {
     val answer get() = if (second.tenths > first.tenths) Direction.HIGHER else Direction.LOWER
     fun state() = RatingState(
         when { choice == null -> "PLAYING"; lives == 0 -> "FINISHED"; choice == answer -> "CORRECT"; else -> "WRONG" },
-        id, first.card(false), second.card(choice == null), choice, answer.takeIf { choice != null }, score, best, lives
+        id, first.card(false), second.card(choice == null), choice, answer.takeIf { choice != null }, score, best, lives, revived
     )
 }
 
@@ -57,6 +57,12 @@ internal class PostgresHigherLower(private val source: DataSource) : HigherLower
                                 score=score,best=maxOf(score,old.best))
                         }
                     }
+                    is RatingAction.Revive -> {
+                        if (old == null || old.lives != 0) throw GameError("REWARD_NOT_NEEDED")
+                        if (old.revived) throw GameError("REVIVE_USED")
+                        db.consumeRevive(viewer, "HIGHER_LOWER", action.eventId)
+                        old.copy(lives = 1, revived = true)
+                    }
                 }
                 if (current != null && current !== old) db.saveComparison(viewer,current)
                 db.commit()
@@ -78,7 +84,7 @@ private fun Connection.comparison(viewer: Long) =
     read("SELECT * FROM public.higher_lower_game WHERE account_id=?",viewer) { row ->
         Comparison(row.getObject("round_id",UUID::class.java), row.rated("left_"), row.rated("right_"),
             row.getString("choice")?.let(Direction::valueOf),row.getLong("score"),row.getLong("best"),
-            (row.getArray("seen").array as Array<*>).map { it as Long },row.getInt("lives"))
+            (row.getArray("seen").array as Array<*>).map { it as Long },row.getInt("lives"),row.getBoolean("revived"))
     }.singleOrNull()
 
 private fun Connection.newPair(viewer: Long, old: Comparison?, restart: Boolean = false): Comparison {
@@ -112,7 +118,7 @@ private fun Connection.newPair(viewer: Long, old: Comparison?, restart: Boolean 
     val right = fresh ?: candidates.firstOrNull { it.key != old?.first?.key } ?: candidates.first()
     val seen = if (fresh == null) listOf(left.key,right.key) else used.toList()+right.key
     return Comparison(UUID.randomUUID(),left,right,null,continuing?.score ?: 0,old?.best ?: 0,seen,
-        if (restart) 3 else old?.lives ?: 3)
+        if (restart) 3 else old?.lives ?: 3, continuing?.revived ?: false)
 }
 
 private fun Connection.saveComparison(viewer: Long, pair: Comparison) {
@@ -120,14 +126,15 @@ private fun Connection.saveComparison(viewer: Long, pair: Comparison) {
     val b = pair.second
     exec("""INSERT INTO public.higher_lower_game
         (account_id,round_id,left_key,left_title,left_year,left_path,left_tenths,
-         right_key,right_title,right_year,right_path,right_tenths,choice,score,best,seen,lives)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+         right_key,right_title,right_year,right_path,right_tenths,choice,score,best,seen,lives,revived)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(account_id) DO UPDATE SET
           round_id=excluded.round_id, left_key=excluded.left_key,left_title=excluded.left_title,
           left_year=excluded.left_year,left_path=excluded.left_path,left_tenths=excluded.left_tenths,
           right_key=excluded.right_key,right_title=excluded.right_title,right_year=excluded.right_year,
           right_path=excluded.right_path,right_tenths=excluded.right_tenths,
-          choice=excluded.choice,score=excluded.score,best=excluded.best,seen=excluded.seen,lives=excluded.lives""",
+          choice=excluded.choice,score=excluded.score,best=excluded.best,seen=excluded.seen,lives=excluded.lives,
+          revived=excluded.revived""",
         viewer,pair.id,a.key,a.title,a.year,a.path,a.tenths,b.key,b.title,b.year,b.path,b.tenths,
-        pair.choice?.name,pair.score,pair.best,createArrayOf("bigint",pair.seen.toTypedArray()),pair.lives)
+        pair.choice?.name,pair.score,pair.best,createArrayOf("bigint",pair.seen.toTypedArray()),pair.lives,pair.revived)
 }

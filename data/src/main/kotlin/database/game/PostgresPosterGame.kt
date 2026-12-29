@@ -30,7 +30,7 @@ private data class Round(
     val id: UUID, val path: String, val choices: List<String>, val correct: Int,
     val started: Long, val seen: List<Long>, val outcome: String = "PLAYING",
     val selected: Int? = null, val earned: Int = 0, val score: Long = 0,
-    val best: Long = 0, val solved: Int = 0, val lives: Int = 3
+    val best: Long = 0, val solved: Int = 0, val lives: Int = 3, val revived: Boolean = false
 )
 
 private fun Connection.nowMs() =
@@ -42,20 +42,21 @@ private fun Connection.load(viewer: Long) =
             (r.getArray("choices").array as Array<*>).map { it.toString() }, r.getInt("correct"),
             r.getLong("started_ms"), (r.getArray("seen").array as Array<*>).map { it as Long },
             r.getString("outcome"), r.getObject("selected")?.let { (it as Number).toInt() },
-            r.getInt("awarded"), r.getLong("score"), r.getLong("best"), r.getInt("solved"), r.getInt("lives"))
+            r.getInt("awarded"), r.getLong("score"), r.getLong("best"), r.getInt("solved"), r.getInt("lives"),
+            r.getBoolean("revived"))
     }.singleOrNull()
 
 private fun Connection.save(viewer: Long, r: Round) {
     exec("""INSERT INTO public.poster_game
-        (account_id,round_id,poster_path,choices,correct,started_ms,outcome,selected,awarded,score,best,solved,seen,lives)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        (account_id,round_id,poster_path,choices,correct,started_ms,outcome,selected,awarded,score,best,solved,seen,lives,revived)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(account_id) DO UPDATE SET
         round_id=excluded.round_id,poster_path=excluded.poster_path,choices=excluded.choices,
         correct=excluded.correct,started_ms=excluded.started_ms,outcome=excluded.outcome,
         selected=excluded.selected,awarded=excluded.awarded,score=excluded.score,
-        best=excluded.best,solved=excluded.solved,seen=excluded.seen,lives=excluded.lives""",
+        best=excluded.best,solved=excluded.solved,seen=excluded.seen,lives=excluded.lives,revived=excluded.revived""",
         viewer,r.id,r.path,createArrayOf("text",r.choices.toTypedArray()),r.correct,r.started,
-        r.outcome,r.selected,r.earned,r.score,r.best,r.solved,createArrayOf("bigint",r.seen.toTypedArray()),r.lives)
+        r.outcome,r.selected,r.earned,r.score,r.best,r.solved,createArrayOf("bigint",r.seen.toTypedArray()),r.lives,r.revived)
 }
 
 private data class Movie(val key: Long, val title: String, val path: String, val year: Int, val genres: Set<String>, val votes: Long)
@@ -92,7 +93,7 @@ private fun Connection.newRound(viewer: Long, previous: Round?, restart: Boolean
         val round = Round(UUID.randomUUID(),movie.path,choices.map { it.title },choices.indexOf(movie),
             nowMs(), if (movie.key in used) listOf(movie.key) else seen+movie.key,
             score=continuing?.score ?: 0, solved=continuing?.solved ?: 0, best=previous?.best ?: 0,
-            lives=continuing?.lives ?: 3)
+            lives=continuing?.lives ?: 3, revived=continuing?.revived ?: false)
         return round to image
     }
     throw GameError("NOT_ENOUGH_MOVIES")
@@ -109,11 +110,12 @@ private fun Connection.play(viewer: Long, action: PosterAction): PosterState {
     if (action is PosterAction.Answer && action.round != prev?.id) throw GameError("STALE_ROUND")
     if (action is PosterAction.Next) validatePrevious(action.previous, prev?.id, action.restart)
     if (action is PosterAction.Revive && (prev == null || prev.lives != 0)) throw GameError("REWARD_NOT_NEEDED")
+    if (action is PosterAction.Revive && prev!!.revived) throw GameError("REVIVE_USED")
     var image: ByteArray? = null
     var r = when {
         action is PosterAction.Revive -> {
             consumeRevive(viewer, "POSTER", action.eventId)
-            prev!!.copy(lives = 1)
+            prev!!.copy(lives = 1, revived = true)
         }
         action is PosterAction.Next && (action.restart || prev == null ||
             (prev.outcome != "PLAYING" && action.previous == prev.id)) -> {
@@ -144,5 +146,5 @@ private fun Connection.play(viewer: Long, action: PosterAction): PosterState {
     val state = if (r.lives==0) "FINISHED" else r.outcome
     return PosterState(state,r.id,r.choices,image,
         if (active) stage else 0,if (active) 15000-elapsed else 0,
-        if (active) (6-stage)*20 else 0,r.correct.takeUnless { active },r.selected,r.earned,r.score,r.best,r.solved,r.lives)
+        if (active) (6-stage)*20 else 0,r.correct.takeUnless { active },r.selected,r.earned,r.score,r.best,r.solved,r.lives,r.revived)
 }

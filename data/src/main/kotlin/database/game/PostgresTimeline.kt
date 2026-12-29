@@ -18,7 +18,8 @@ private data class Entry(val title: String, val path: String, val year: Int) {
 // even when the player has answered and the movie is already in the visible row.
 private data class Timeline(
     val deck: List<Entry>, val best: Int, val id: UUID = UUID.randomUUID(),
-    val cursor: Int = 2, val selected: Int? = null, val mistakes: Int = 0
+    val cursor: Int = 2, val selected: Int? = null, val mistakes: Int = 0,
+    val revived: Boolean = false
 ) {
     private val movie get() = deck[cursor]
     private val gap get() = deck.take(cursor).count { it.year < movie.year }
@@ -43,7 +44,7 @@ private data class Timeline(
         }
         return TimelineState(state, id, deck.take(visible).sortedBy { it.year }.map { it.card(true) },
             movie.card(selected != null), selected, if (selected == null) null else gap,
-            mistakes, score, best)
+            mistakes, score, best, revived)
     }
 }
 
@@ -62,6 +63,12 @@ internal class PostgresTimeline(private val source: DataSource) : TimelineGame {
                         if (old?.id != action.round) throw GameError("STALE_ROUND")
                         old.answer(action.gap)
                     }
+                    is TimelineAction.Revive -> {
+                        if (old == null || old.mistakes != 3) throw GameError("REWARD_NOT_NEEDED")
+                        if (old.revived) throw GameError("REVIVE_USED")
+                        db.consumeRevive(viewer, "TIMELINE", action.eventId)
+                        old.copy(mistakes = 2, revived = true)
+                    }
                     is TimelineAction.Next -> {
                         validatePrevious(action.previous, old?.id, action.restart)
                         when {
@@ -74,8 +81,8 @@ internal class PostgresTimeline(private val source: DataSource) : TimelineGame {
                 if (current != null && current !== old) {
                     if (old == null || old.deck !== current.deck) db.startTimeline(viewer, current)
                     else db.exec("""UPDATE public.timeline_game SET round_id=?, cursor_index=?,
-                        selected_gap=?, mistakes=?, best=? WHERE account_id=?""",
-                        current.id, current.cursor, current.selected, current.mistakes, current.best, viewer)
+                        selected_gap=?, mistakes=?, best=?, revived=? WHERE account_id=?""",
+                        current.id, current.cursor, current.selected, current.mistakes, current.best, current.revived, viewer)
                 }
                 db.commit()
                 current?.view() ?: TimelineState()
@@ -112,15 +119,15 @@ private fun Connection.loadTimeline(viewer: Long) =
         val deck = years.indices.map { Entry(titles[it] as String, paths[it] as String, years[it] as Int) }
         Timeline(deck, row.getInt("best"), row.getObject("round_id", UUID::class.java),
             row.getInt("cursor_index"), row.getObject("selected_gap", Int::class.javaObjectType),
-            row.getInt("mistakes"))
+            row.getInt("mistakes"), row.getBoolean("revived"))
     }.singleOrNull()
 
 private fun Connection.startTimeline(viewer: Long, game: Timeline) {
     exec("""INSERT INTO public.timeline_game
-        (account_id,round_id,titles,paths,years,cursor_index,selected_gap,mistakes,best)
-        VALUES(?,?,?,?,?,2,NULL,0,?)
+        (account_id,round_id,titles,paths,years,cursor_index,selected_gap,mistakes,best,revived)
+        VALUES(?,?,?,?,?,2,NULL,0,?,false)
         ON CONFLICT(account_id) DO UPDATE SET round_id=excluded.round_id, titles=excluded.titles,
-        paths=excluded.paths, years=excluded.years, cursor_index=2, selected_gap=NULL, mistakes=0""",
+        paths=excluded.paths, years=excluded.years, cursor_index=2, selected_gap=NULL, mistakes=0, revived=false""",
         viewer, game.id, createArrayOf("text", game.deck.map { it.title }.toTypedArray()),
         createArrayOf("text", game.deck.map { it.path }.toTypedArray()),
         createArrayOf("integer", game.deck.map { it.year }.toTypedArray()), game.best)

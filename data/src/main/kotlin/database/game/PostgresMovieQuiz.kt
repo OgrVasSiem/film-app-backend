@@ -22,7 +22,7 @@ private data class QuizRound(
     val seen: List<Long>, val score: Long, val best: Long,
     val selected: Int? = null, val earned: Int = 0,
     val lives: Int = 3, val solved: Int = 0, val roundMs: Long = BASE_ROUND_MS,
-    val outcome: String = "PLAYING"
+    val outcome: String = "PLAYING", val revived: Boolean = false
 ) {
     private fun baseState(now: Long) =
         if (outcome == "PLAYING" && now >= deadline) "TIMEOUT" else outcome
@@ -39,7 +39,7 @@ private data class QuizRound(
             stage, if (active) (deadline - now).coerceAtLeast(0) else 0,
             if (active) (6 - stage) * 20 else 0,
             question.correct.takeUnless { active }, selected, earned, score, best,
-            lives, solved, roundMs
+            lives, solved, roundMs, revived
         )
     }
 
@@ -79,8 +79,9 @@ internal class PostgresMovieQuiz(private val source: DataSource) : MovieQuiz {
                     }
                     is QuizAction.Revive -> {
                         if (old == null || old.lives != 0) throw GameError("REWARD_NOT_NEEDED")
+                        if (old.revived) throw GameError("REVIVE_USED")
                         db.consumeRevive(viewer, game.name, action.eventId)
-                        old.copy(lives = 1)
+                        old.copy(lives = 1, revived = true)
                     }
                     is QuizAction.Next -> {
                         validatePrevious(action.previous, old?.id, action.restart)
@@ -95,7 +96,8 @@ internal class PostgresMovieQuiz(private val source: DataSource) : MovieQuiz {
                                 val (q, seen) = buildQuizQuestion(db.quizFilms(viewer), continuing?.seen.orEmpty())
                                 QuizRound(UUID.randomUUID(), game, q, System.currentTimeMillis() + roundMs,
                                     seen, continuing?.score ?: 0, old?.best ?: 0,
-                                    lives = continuing?.lives ?: 3, solved = solved, roundMs = roundMs)
+                                    lives = continuing?.lives ?: 3, solved = solved, roundMs = roundMs,
+                                    revived = continuing?.revived ?: false)
                             }
                         }
                     }
@@ -134,20 +136,21 @@ private fun Connection.loadQuiz(viewer: Long, game: Quiz) =
         QuizRound(row.getObject("round_id",UUID::class.java),game,question,row.getLong("deadline_ms"),
             (row.getArray("seen").array as Array<*>).map { it as Long },row.getLong("score"),row.getLong("best"),
             row.getObject("selected",Int::class.javaObjectType),row.getInt("earned"),
-            row.getInt("lives"),row.getInt("solved"),row.getLong("round_ms"),row.getString("outcome"))
+            row.getInt("lives"),row.getInt("solved"),row.getLong("round_ms"),row.getString("outcome"),
+            row.getBoolean("revived"))
     }.singleOrNull()
 
 private fun Connection.saveQuiz(viewer: Long, round: QuizRound) {
     val q = round.question
     exec("""INSERT INTO public.movie_quizzes
-        (account_id,game,round_id,deadline_ms,question_type,prompt,hints,choices,correct,selected,earned,score,best,seen,lives,solved,round_ms,outcome)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        (account_id,game,round_id,deadline_ms,question_type,prompt,hints,choices,correct,selected,earned,score,best,seen,lives,solved,round_ms,outcome,revived)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(account_id,game) DO UPDATE SET
         round_id=excluded.round_id,deadline_ms=excluded.deadline_ms,question_type=excluded.question_type,
         prompt=excluded.prompt,hints=excluded.hints,choices=excluded.choices,correct=excluded.correct,
         selected=excluded.selected,earned=excluded.earned,score=excluded.score,best=excluded.best,seen=excluded.seen,
-        lives=excluded.lives,solved=excluded.solved,round_ms=excluded.round_ms,outcome=excluded.outcome""",
+        lives=excluded.lives,solved=excluded.solved,round_ms=excluded.round_ms,outcome=excluded.outcome,revived=excluded.revived""",
         viewer,round.game.name,round.id,round.deadline,q.type,q.prompt,createArrayOf("text",q.hints.toTypedArray()),
         createArrayOf("text",q.choices.toTypedArray()),q.correct,round.selected,round.earned,round.score,round.best,
-        createArrayOf("bigint",round.seen.toTypedArray()),round.lives,round.solved,round.roundMs,round.outcome)
+        createArrayOf("bigint",round.seen.toTypedArray()),round.lives,round.solved,round.roundMs,round.outcome,round.revived)
 }

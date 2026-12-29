@@ -21,7 +21,7 @@ import java.util.UUID
     val state: String, val roundId: String?, val choices: List<String>, val posterBase64: String?,
     val stage: Int, val remainingMs: Long, val points: Int, val correctIndex: Int?,
     val selectedIndex: Int?, val earned: Int, val score: Long, val bestScore: Long, val solved: Int,
-    val lives: Int
+    val lives: Int, val revived: Boolean
 )
 
 private fun roundId(value: String) = runCatching { UUID.fromString(value) }.getOrNull()
@@ -35,13 +35,14 @@ private suspend fun ApplicationCall.playPoster(store: FilmStore, action: suspend
         return when (e.code) {
             "INVALID_EVENT" -> respond(HttpStatusCode.BadRequest, ErrorResponse(e.code, "Invalid or already used ad event"))
             "REWARD_NOT_NEEDED" -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code, "No life to restore"))
+            "REVIVE_USED" -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code, "Revive already used in this run"))
             else -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code,
                 if (e.code=="STALE_ROUND") "Reload current round" else "Not enough available movies"))
         }
     }
     respond(PosterResponse(s.state,s.roundId?.toString(),s.choices,
         s.jpeg?.let { Base64.getEncoder().encodeToString(it) },s.stage,s.remainingMs,s.points,
-        s.correctIndex,s.selectedIndex,s.earned,s.score,s.bestScore,s.solved,s.lives))
+        s.correctIndex,s.selectedIndex,s.earned,s.score,s.bestScore,s.solved,s.lives,s.revived))
 }
 
 internal fun Route.posterGameRoutes(store: FilmStore) {

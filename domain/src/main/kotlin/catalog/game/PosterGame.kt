@@ -30,4 +30,5 @@ data class PosterState(
     val bestScore: Long = 0,
     val solved: Int = 0,
     val lives: Int = 3,
+    val revived: Boolean = false,
 )

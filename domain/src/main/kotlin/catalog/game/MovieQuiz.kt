@@ -32,5 +32,6 @@ data class QuizState(
     val bestScore: Long = 0,
     val lives: Int = 3,
     val solved: Int = 0,
-    val roundMs: Long = 30000
+    val roundMs: Long = 30000,
+    val revived: Boolean = false
 )

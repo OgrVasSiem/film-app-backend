@@ -20,7 +20,8 @@ import java.util.UUID
     val state: String, val roundId: String?, val questionType: String?, val prompt: String?,
     val hints: List<String>, val choices: List<String>, val stage: Int, val remainingMs: Long,
     val points: Int, val correctIndex: Int?, val selectedIndex: Int?, val earned: Int,
-    val score: Long, val bestScore: Long, val lives: Int, val solved: Int, val roundMs: Long
+    val score: Long, val bestScore: Long, val lives: Int, val solved: Int, val roundMs: Long,
+    val revived: Boolean
 )
 
 private fun quizId(value: String) = runCatching { UUID.fromString(value) }.getOrNull()
@@ -34,13 +35,14 @@ private suspend fun ApplicationCall.playQuiz(store: FilmStore, game: Quiz, actio
         return when (e.code) {
             "INVALID_EVENT" -> respond(HttpStatusCode.BadRequest, ErrorResponse(e.code, "Invalid or already used ad event"))
             "REWARD_NOT_NEEDED" -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code, "No life to restore"))
+            "REVIVE_USED" -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code, "Revive already used in this run"))
             else -> respond(HttpStatusCode.Conflict, ErrorResponse(e.code,
                 if (e.code=="STALE_ROUND") "Reload current round" else "Not enough available movies"))
         }
     }
     respond(QuizResponse(s.state,s.roundId?.toString(),s.questionType,s.prompt,s.hints,s.choices,
         s.stage,s.remainingMs,s.points,s.correctIndex,s.selectedIndex,s.earned,s.score,s.bestScore,
-        s.lives,s.solved,s.roundMs))
+        s.lives,s.solved,s.roundMs,s.revived))
 }
 
 internal fun Route.movieQuizRoutes(store: FilmStore) {
